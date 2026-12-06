@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Codenames 4 Teams</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Arial, sans-serif; background: #1b1b1f; color: #fff; text-align: center; }
+  h1 { margin: 16px 0 8px; }
+  .screen { display: none; padding: 12px; max-width: 700px; margin: 0 auto; }
+  .screen.active { display: block; }
+  input { padding: 12px; font-size: 18px; border-radius: 8px; border: none; width: 80%; max-width: 320px; margin: 6px 0; }
+  button { padding: 12px 20px; font-size: 18px; border-radius: 8px; border: none; margin: 6px; cursor: pointer; background: #4a6cf7; color: #fff; }
+  button.red { background: #d63031; } button.blue { background: #0984e3; }
+  button.green { background: #00b894; } button.yellow { background: #fdcb6e; color: #222; }
+  .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 12px 0; }
+  .card { padding: 14px 2px; font-size: 13px; font-weight: bold; border-radius: 8px; background: #e8e1cf; color: #222; min-height: 56px; display: flex; align-items: center; justify-content: center; word-break: break-word; }
+  .card.red { background: #d63031; color: #fff; } .card.blue { background: #0984e3; color: #fff; }
+  .card.green { background: #00b894; color: #fff; } .card.yellow { background: #fdcb6e; color: #222; }
+  .card.neutral { background: #b2bec3; color: #222; } .card.assassin { background: #000; color: #fff; }
+  .card.hidden-key { opacity: 0.95; border: 3px solid transparent; }
+  .card.revealed { opacity: 0.45; }
+  .info { background: #2d2d34; border-radius: 8px; padding: 10px; margin: 8px 0; }
+  .small { font-size: 14px; color: #bbb; }
+</style>
+</head>
+<body>
+
+<h1>Codenames 4 Teams</h1>
+
+<!-- Screen 1: Home -->
+<div id="homeScreen" class="screen active">
+  <div class="info">Enter your name, then create a new room or join one with a room code.</div>
+  <input id="nameInput" placeholder="Your name" maxlength="16"><br>
+  <button onclick="createRoom()">Create Room</button><br>
+  <input id="codeInput" placeholder="Room code" maxlength="5"><br>
+  <button onclick="joinRoom()">Join Room</button>
+  <div id="homeError" class="small"></div>
+</div>
+
+<!-- Screen 2: Lobby (filled in part 3) -->
+<div id="lobbyScreen" class="screen"></div>
+
+<!-- Screen 3: Game (filled in part 3) -->
+<div id="gameScreen" class="screen"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+import { getDatabase, ref, set, get, update, onValue } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBSjVjy6hBt6y2dzU69sZedB6fKqFEM0fc",
+  authDomain: "shahad-1996.firebaseapp.com",
+  databaseURL: "https://shahad-1996-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "shahad-1996",
+  storageBucket: "shahad-1996.firebasestorage.app",
+  messagingSenderId: "766841211038",
+  appId: "1:766841211038:web:6d5dfd135b0b487ed6138f"
+};
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+
+// ===== Part 3 continues here: words, room creation, lobby, game logic =====
+// ===== WORDS =====
+const WORDS = ["APPLE","BANK","BAT","BEACH","BELL","BOARD","BRIDGE","BRUSH","CAKE","CAMP","CASTLE","CHAIR","CLOUD","CLOCK","COAST","CROWN","DESERT","DOCTOR","DRAGON","EAGLE","ENGINE","FIELD","FIRE","FOREST","GARDEN","GHOST","GLASS","GOLD","HAMMER","HONEY","HORSE","ISLAND","JUNGLE","KEY","KING","KNIFE","LAMP","LEMON","LION","MAGIC","MIRROR","MOON","MOUNTAIN","NIGHT","OCEAN","PAINT","PALACE","PEARL","PILOT","PIRATE","PLANET","QUEEN","RIVER","ROBOT","ROCKET","SHADOW","SHIP","SNOW","SPIDER","STAR","STORM","SWORD","TABLE","TIGER","TOWER","TRAIN","TREE","VOLCANO","WATER","WHEEL","WINDOW","WOLF","ZEBRA"];
+
+const TEAMS = ["red", "blue", "green", "yellow"];
+
+// ===== LOCAL STATE =====
+let myId = localStorage.getItem("cn_id");
+if (!myId) {
+  myId = "p" + Math.random().toString(36).slice(2, 10);
+  localStorage.setItem("cn_id", myId);
+}
+let myName = "";
+let roomCode = "";
+let roomData = null;
+
+// ===== HELPERS =====
+function showScreen(id) {
+  document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+}
+
+function makeCode() {
+  const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+  let code = "";
+  for (let i = 0; i < 5; i++) code += letters[Math.floor(Math.random() * letters.length)];
+  return code;
+}
+
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function showError(msg) {
+  document.getElementById("homeError").textContent = msg;
+}
+
+// ===== CREATE ROOM =====
+window.createRoom = async function () {
+  myName = document.getElementById("nameInput").value.trim();
+  if (!myName) { showError("Please enter your name first."); return; }
+  const code = makeCode();
+  await set(ref(db, "rooms/" + code), {
+    created: Date.now(),
+    phase: "lobby",
+    host: myId,
+    players: {
+      [myId]: { name: myName, team: "", role: "player" }
+    }
+  });
+  enterRoom(code);
+};
+
+// ===== JOIN ROOM =====
+window.joinRoom = async function () {
+  myName = document.getElementById("nameInput").value.trim();
+  const code = document.getElementById("codeInput").value.trim().toUpperCase();
+  if (!myName) { showError("Please enter your name first."); return; }
+  if (code.length !== 5) { showError("Room code must be 5 letters."); return; }
+  const snap = await get(ref(db, "rooms/" + code));
+  if (!snap.exists()) { showError("Room not found. Check the code."); return; }
+  await update(ref(db, "rooms/" + code + "/players/" + myId), {
+    name: myName, team: "", role: "player"
+  });
+  enterRoom(code);
+};
+
+// ===== ENTER ROOM: listen for live updates =====
+function enterRoom(code) {
+  roomCode = code;
+  onValue(ref(db, "rooms/" + code), snap => {
+    roomData = snap.val();
+    if (!roomData) return;
+    render();
+  });
+}
+
+// ===== RENDER (filled in part 4) =====
+function render() {
+  showScreen("lobbyScreen");
+  document.getElementById("lobbyScreen").innerHTML =
+    "<div class='info'>Room code: <b>" + roomCode + "</b></div>";
+}
+
+</script>
+</body>
+</html>
