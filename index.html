@@ -123,13 +123,19 @@
   .back.red { --c: var(--red); --d: var(--red-d); } .back.blue { --c: var(--blue); --d: var(--blue-d); }
   .back.green { --c: var(--green); --d: var(--green-d); } .back.yellow { --c: var(--yellow); --d: var(--yellow-d); color: #3a2600; text-shadow: none; }
   .back.neutral { --c: #9aa5b1; --d: #5f6b77; } .back.assassin { --c: #111; --d: #000; box-shadow: 0 5px 0 #000, 0 0 18px rgba(255,0,60,.7), inset 0 0 0 2px #ff2e55; }
-  /* Leader sees the key: a colored band on the front of each card */
-  .front.key { box-shadow: 0 5px 0 var(--d), 0 9px 14px rgba(0,0,0,.45), inset 0 -10px 0 var(--k); }
-  .front.key.red { --k: var(--red); } .front.key.blue { --k: var(--blue); } .front.key.green { --k: var(--green); }
-  .front.key.yellow { --k: var(--yellow); } .front.key.neutral { --k: #9aa5b1; } .front.key.assassin { --k: #111; color: #b00020; }
+  /* Leader sees the key: each card fully painted in its team's color */
+  .front.key { color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.5);
+    background: linear-gradient(160deg, color-mix(in srgb, var(--k) 70%, #fff) 0%, var(--k) 70%);
+    box-shadow: 0 5px 0 var(--kd), 0 9px 14px rgba(0,0,0,.45), inset 0 0 0 2px rgba(255,255,255,.3); }
+  .front.key.red { --k: var(--red); --kd: var(--red-d); } .front.key.blue { --k: var(--blue); --kd: var(--blue-d); }
+  .front.key.green { --k: var(--green); --kd: var(--green-d); }
+  .front.key.yellow { --k: var(--yellow); --kd: var(--yellow-d); color: #3a2600; text-shadow: none; }
+  .front.key.neutral { --k: #9aa5b1; --kd: #5f6b77; }
+  .front.key.assassin { --k: #111; --kd: #000; background: #111; box-shadow: 0 5px 0 #000, 0 0 18px rgba(255,0,60,.7), inset 0 0 0 2px #ff2e55; }
+  /* Already picked cards (leader view): faded and crossed out */
+  .card.done .back { opacity: .4; text-decoration: line-through; }
   .face.xlong { font-size: clamp(8.5px, 1.75vw, 27px); letter-spacing: 0; }
   .face.long { font-size: clamp(10px, 1.95vw, 30px); letter-spacing: 0; }
-  .card.done .back { opacity: .55; }
   .card.clickable { cursor: pointer; }
   .card.clickable:hover .inner { transform: translateY(-4px); }
   .card.clickable:active .inner { transform: translateY(3px); }
@@ -692,7 +698,9 @@ window.endTurn = async function () {
 window.guess = async function (i) {
   const me = getMe();
   const team = TEAMS[roomData.turn];
-  if (!me || me.team !== team || me.role === "leader" || !roomData.hint || roomData.winner) return;
+  const testing = !!me.testing;   // test mode: the host can tap any card at any time
+  if (roomData.winner) return;
+  if (!testing && (!me || me.team !== team || me.role === "leader" || !roomData.hint)) return;
   const cards = getCards();
   const card = cards[i];
   if (!card || card.revealed) return;
@@ -729,7 +737,9 @@ window.guess = async function (i) {
   }
 
   if (!upd.winner) {
-    if (card.color === team && roomData.guessesLeft > 1) {
+    if (card.color === team && testing && !roomData.hint) {
+      // test mode without a hint: keep the turn going
+    } else if (card.color === team && roomData.guessesLeft > 1) {
       upd.guessesLeft = roomData.guessesLeft - 1;
     } else {
       Object.assign(upd, nextTurnFields(elim, passTo));
@@ -770,7 +780,7 @@ function renderGame() {
   const elim = roomData.eliminated || {};
   const turnTeam = TEAMS[roomData.turn];
   const isLeader = me.role === "leader";
-  const myTurnAsPlayer = !roomData.winner && me.team === turnTeam && !isLeader && roomData.hint;
+  const myTurnAsPlayer = !roomData.winner && (me.testing || (me.team === turnTeam && !isLeader && roomData.hint));
   const isHost = roomData.host === myId;
   let html = "";
 
@@ -781,7 +791,7 @@ function renderGame() {
       "<button class='green' style='font-size:14px;padding:9px 14px' onclick='newGame()'>↻ New Game</button></div>";
   }
   if (me.testing) {
-    html += "<div class='info' style='padding:8px'><span class='small'>🧪 TEST MODE — you play every team. View as:</span><br>" +
+    html += "<div class='info' style='padding:8px'><span class='small'>🧪 TEST MODE — tap any card to try it. View as:</span><br>" +
       "<button class='" + (testRole === "leader" ? "" : "gray") + "' style='font-size:14px;padding:8px 14px' onclick=\"setTestRole('leader')\">Leader</button>" +
       "<button class='" + (testRole === "player" ? "" : "gray") + "' style='font-size:14px;padding:8px 14px' onclick=\"setTestRole('player')\">Player</button></div>";
   } else {
