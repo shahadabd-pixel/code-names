@@ -29,7 +29,7 @@
   .info { background: #2d2d34; border-radius: 8px; padding: 10px; margin: 8px 0; }
   .small { font-size: 14px; color: #bbb; }
   .scores { display: flex; justify-content: space-around; flex-wrap: wrap; gap: 6px; }
-  .score { padding: 6px 10px; border-radius: 8px; font-weight: bold; }
+  .score { padding: 6px 8px; border-radius: 8px; font-weight: bold; font-size: 15px; }
   .score.red { background: #d63031; } .score.blue { background: #0984e3; }
   .score.green { background: #00b894; } .score.yellow { background: #fdcb6e; color: #222; }
   .score.out { opacity: 0.35; text-decoration: line-through; }
@@ -65,6 +65,10 @@
     50% { transform: rotateY(90deg) translateY(-10px); }
     100% { transform: rotateY(0) translateY(4px); }
   }
+  .timer { display: inline-block; min-width: 54px; padding: 2px 10px; margin-left: 6px; border-radius: 20px;
+    background: #4a6cf7; font-weight: bold; box-shadow: 0 3px 0 #2b44a8; }
+  .timer.low { background: #d63031; box-shadow: 0 3px 0 #8e1c1c; animation: pulse .5s infinite alternate; }
+  @keyframes pulse { to { transform: scale(1.15); } }
   .winner { animation: pop .8s ease; }
   @keyframes pop { 0% { transform: scale(.3) rotateX(80deg); } 70% { transform: scale(1.1); } 100% { transform: scale(1); } }
 </style>
@@ -104,6 +108,59 @@ const firebaseConfig = {
 };
 const app = initializeApp(firebaseConfig);
 const db = getDatabase(app);
+
+// ===== TIMERS =====
+const LEADER_SECONDS = 20;   // time for the leader to give a hint
+const TEAM_SECONDS = 30;     // time for the team to pick cards
+let serverOffset = 0;
+onValue(ref(db, ".info/serverTimeOffset"), s => { serverOffset = s.val() || 0; });
+function now() { return Date.now() + serverOffset; }
+
+// ===== SOUNDS (made in the browser, no files needed) =====
+let audioCtx = null;
+function unlockAudio() {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+  } catch (e) {}
+}
+document.addEventListener("pointerdown", unlockAudio);
+document.addEventListener("keydown", unlockAudio);
+
+function tone(freq, start, dur, type, vol) {
+  if (!audioCtx) return;
+  const t0 = audioCtx.currentTime + start;
+  const o = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  o.type = type || "sine";
+  o.frequency.setValueAtTime(freq, t0);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(vol || 0.3, t0 + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g); g.connect(audioCtx.destination);
+  o.start(t0); o.stop(t0 + dur + 0.05);
+}
+
+function playSound(name) {
+  if (!audioCtx) return;
+  if (name === "correct") {
+    tone(660, 0, 0.15, "triangle"); tone(880, 0.12, 0.25, "triangle");
+  } else if (name === "wrong") {
+    tone(220, 0, 0.35, "sawtooth", 0.2); tone(160, 0.2, 0.4, "sawtooth", 0.2);
+  } else if (name === "assassin") {
+    tone(400, 0, 0.3, "square", 0.2); tone(250, 0.25, 0.3, "square", 0.2); tone(120, 0.5, 0.7, "square", 0.2);
+  } else if (name === "win") {
+    [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.15, 0.3, "triangle"));
+    tone(1047, 0.65, 0.8, "triangle", 0.35); tone(784, 0.65, 0.8, "sine", 0.2);
+  } else if (name === "timeout") {
+    tone(300, 0, 0.2, "square", 0.2); tone(300, 0.3, 0.4, "square", 0.2);
+  } else if (name === "hint") {
+    tone(520, 0, 0.12, "sine"); tone(780, 0.1, 0.18, "sine");
+  } else if (name === "tick") {
+    tone(1000, 0, 0.05, "square", 0.08);
+  }
+}
+let lastSoundId = null;
 
 // ===== WORDS =====
 const WORDS = ["APPLE","BANK","BAT","BEACH","BELL","BOARD","BRIDGE","BRUSH","CAKE","CAMP","CASTLE","CHAIR","CLOUD","CLOCK","COAST","CROWN","DESERT","DOCTOR","DRAGON","EAGLE","ENGINE","FIELD","FIRE","FOREST","GARDEN","GHOST","GLASS","GOLD","HAMMER","HONEY","HORSE","ISLAND","JUNGLE","KEY","KING","KNIFE","LAMP","LEMON","LION","MAGIC","MIRROR","MOON","MOUNTAIN","NIGHT","OCEAN","PAINT","PALACE","PEARL","PILOT","PIRATE","PLANET","QUEEN","RIVER","ROBOT","ROCKET","SHADOW","SHIP","SNOW","SPIDER","STAR","STORM","SWORD","TABLE","TIGER","TOWER","TRAIN","TREE","VOLCANO","WATER","WHEEL","WINDOW","WOLF","ZEBRA"];
@@ -196,6 +253,13 @@ function enterRoom(code) {
   onValue(ref(db, "rooms/" + code), snap => {
     roomData = snap.val();
     if (!roomData) return;
+    // Play the sound of the latest move on every phone (not the old one on first load)
+    if (lastSoundId === null) {
+      lastSoundId = roomData.soundId || "";
+    } else if (roomData.soundId && roomData.soundId !== lastSoundId) {
+      lastSoundId = roomData.soundId;
+      playSound(roomData.sound);
+    }
     render();
   });
 }
@@ -291,21 +355,61 @@ window.startGame = async function () {
     hint: "",
     hintNum: 0,
     guessesLeft: 0,
+    deadline: now() + LEADER_SECONDS * 1000,
     eliminated: null,
     winner: null,
+    sound: "hint",
+    soundId: Math.random().toString(36).slice(2),
     lastMove: "The game has started!"
   });
 };
 
 // ===== GAME =====
-function nextTurnFields(elim) {
-  let t = roomData.turn;
-  for (let k = 0; k < TEAMS.length; k++) {
-    t = (t + 1) % TEAMS.length;
-    if (!elim[TEAMS[t]]) break;
-  }
-  return { turn: t, hint: "", hintNum: 0, guessesLeft: 0 };
+function soundFields(name) {
+  return { sound: name, soundId: Math.random().toString(36).slice(2) };
 }
+
+// Pass the turn. If toTeam is given (and still in the game), the turn goes to that team;
+// otherwise it goes to the next team in order.
+function nextTurnFields(elim, toTeam) {
+  let t;
+  if (toTeam && !elim[toTeam]) {
+    t = TEAMS.indexOf(toTeam);
+  } else {
+    t = roomData.turn;
+    for (let k = 0; k < TEAMS.length; k++) {
+      t = (t + 1) % TEAMS.length;
+      if (!elim[TEAMS[t]]) break;
+    }
+  }
+  return { turn: t, hint: "", hintNum: 0, guessesLeft: 0, deadline: now() + LEADER_SECONDS * 1000 };
+}
+
+// Runs on every phone: shows the countdown and passes the turn when time runs out
+let lastTickSecond = -1;
+let timeoutSent = "";
+setInterval(() => {
+  if (!roomData || roomData.phase !== "game" || roomData.winner || !roomData.deadline) return;
+  const left = Math.max(0, Math.ceil((roomData.deadline - now()) / 1000));
+  const el = document.getElementById("timer");
+  if (el) {
+    el.textContent = left + "s";
+    el.className = "timer" + (left <= 5 ? " low" : "");
+  }
+  if (left <= 5 && left > 0 && left !== lastTickSecond) { lastTickSecond = left; playSound("tick"); }
+  if (left === 0) {
+    const key = roomData.turn + "-" + roomData.deadline;
+    if (timeoutSent === key) return;
+    timeoutSent = key;
+    const team = TEAMS[roomData.turn];
+    const who = roomData.hint ? teamLabel(team) + " team" : teamLabel(team) + " leader";
+    update(ref(db, "rooms/" + roomCode), Object.assign(
+      nextTurnFields(roomData.eliminated || {}),
+      soundFields("timeout"),
+      { lastMove: "Time's up! The " + who + " ran out of time." }
+    ));
+  }
+}, 250);
 
 window.giveHint = async function () {
   const word = document.getElementById("hintInput").value.trim().toUpperCase();
@@ -315,12 +419,13 @@ window.giveHint = async function () {
   const onBoard = getCards().some(c => !c.revealed && c.word === word);
   if (onBoard) { alert("The hint can't be a word on the board."); return; }
   const me = roomData.players[myId];
-  await update(ref(db, "rooms/" + roomCode), {
+  await update(ref(db, "rooms/" + roomCode), Object.assign({
     hint: word,
     hintNum: num,
     guessesLeft: num + 1,
+    deadline: now() + TEAM_SECONDS * 1000,
     lastMove: esc(me.name) + " gave the hint: " + word + " " + num
-  });
+  }, soundFields("hint")));
 };
 
 window.endTurn = async function () {
@@ -345,15 +450,20 @@ window.guess = async function (i) {
   const elim = Object.assign({}, roomData.eliminated || {});
   const upd = { ["cards/" + i + "/revealed"]: true };
   let move = esc(me.name) + " picked " + card.word;
+  let sound = "wrong";
+  let passTo = null;
 
   if (card.color === "assassin") {
     elim[team] = true;
     upd.eliminated = elim;
+    sound = "assassin";
     move += " — the ASSASSIN! " + teamLabel(team) + " team is out.";
   } else if (card.color === team) {
+    sound = "correct";
     move += " — correct!";
   } else if (TEAMS.includes(card.color)) {
-    move += " — that was " + teamLabel(card.color) + "'s card.";
+    passTo = card.color;   // wrong team's card: the turn goes to that team
+    move += " — that was " + teamLabel(card.color) + "'s card. Turn goes to " + teamLabel(card.color) + ".";
   } else {
     move += " — neutral.";
   }
@@ -371,11 +481,13 @@ window.guess = async function (i) {
     if (card.color === team && roomData.guessesLeft > 1) {
       upd.guessesLeft = roomData.guessesLeft - 1;
     } else {
-      Object.assign(upd, nextTurnFields(elim));
+      Object.assign(upd, nextTurnFields(elim, passTo));
     }
   } else {
+    sound = "win";
     move += " " + teamLabel(upd.winner) + " team wins!";
   }
+  Object.assign(upd, soundFields(sound));
   upd.lastMove = move;
   await update(ref(db, "rooms/" + roomCode), upd);
 };
@@ -387,6 +499,7 @@ window.backToLobby = async function () {
     hint: "",
     hintNum: 0,
     guessesLeft: 0,
+    deadline: null,
     eliminated: null,
     winner: null,
     lastMove: null
@@ -417,7 +530,7 @@ function renderGame() {
   TEAMS.forEach(t => {
     const left = cards.filter(c => c.color === t && !c.revealed).length;
     const cls = "score " + t + (elim[t] ? " out" : "") + (t === turnTeam && !roomData.winner ? " now" : "");
-    html += "<span class='" + cls + "'>" + teamLabel(t) + ": " + left + "</span>";
+    html += "<span class='" + cls + "'>" + teamLabel(t) + ": " + left + "/" + CARDS_PER_TEAM + "</span>";
   });
   html += "</div>";
 
@@ -429,7 +542,8 @@ function renderGame() {
       html += "<div class='small'>Waiting for the host to start a new game...</div>";
     }
   } else {
-    html += "<div class='info'><b>" + teamLabel(turnTeam) + " team's turn</b><br>";
+    html += "<div class='info'><b>" + teamLabel(turnTeam) + " team's turn</b> <span id='timer' class='timer'>" + Math.max(0, Math.ceil(((roomData.deadline || 0) - now()) / 1000)) + "s</span><br>" +
+      "<span class='small'>" + (roomData.hint ? "Team: " + TEAM_SECONDS + "s to guess" : "Leader: " + LEADER_SECONDS + "s to give a hint") + "</span><br>";
     if (!roomData.hint) {
       if (isLeader && me.team === turnTeam) {
         html += "Give your team a one-word hint and a number:<br>" +
