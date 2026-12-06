@@ -65,6 +65,8 @@ const db = getDatabase(app);
 const WORDS = ["APPLE","BANK","BAT","BEACH","BELL","BOARD","BRIDGE","BRUSH","CAKE","CAMP","CASTLE","CHAIR","CLOUD","CLOCK","COAST","CROWN","DESERT","DOCTOR","DRAGON","EAGLE","ENGINE","FIELD","FIRE","FOREST","GARDEN","GHOST","GLASS","GOLD","HAMMER","HONEY","HORSE","ISLAND","JUNGLE","KEY","KING","KNIFE","LAMP","LEMON","LION","MAGIC","MIRROR","MOON","MOUNTAIN","NIGHT","OCEAN","PAINT","PALACE","PEARL","PILOT","PIRATE","PLANET","QUEEN","RIVER","ROBOT","ROCKET","SHADOW","SHIP","SNOW","SPIDER","STAR","STORM","SWORD","TABLE","TIGER","TOWER","TRAIN","TREE","VOLCANO","WATER","WHEEL","WINDOW","WOLF","ZEBRA"];
 
 const TEAMS = ["red", "blue", "green", "yellow"];
+const CARDS_PER_TEAM = 6;
+const NEUTRAL_CARDS = 5;
 
 // ===== LOCAL STATE =====
 let myId = localStorage.getItem("cn_id");
@@ -75,8 +77,14 @@ if (!myId) {
 let myName = "";
 let roomCode = "";
 let roomData = null;
+let keyData = null;
+let keyUnsub = null;
 
 // ===== HELPERS =====
+function pubRef(path) {
+  return ref(db, "rooms/" + roomCode + "/pub" + (path ? "/" + path : ""));
+}
+
 function showScreen(id) {
   document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
   document.getElementById(id).classList.add("active");
@@ -118,17 +126,34 @@ function nextTurn(current, eliminated) {
   return current;
 }
 
+// Only leaders download the colour key.
+function syncKeyListener(isLeader) {
+  const inGame = roomData && roomData.phase === "game";
+  if (isLeader && inGame && !keyUnsub) {
+    keyUnsub = onValue(ref(db, "rooms/" + roomCode + "/key"), snap => {
+      keyData = snap.val();
+      render();
+    });
+  } else if ((!isLeader || !inGame) && keyUnsub) {
+    keyUnsub();
+    keyUnsub = null;
+    keyData = null;
+  }
+}
+
 // ===== CREATE ROOM =====
 window.createRoom = async function () {
   myName = document.getElementById("nameInput").value.trim();
   if (!myName) { showError("Please enter your name first."); return; }
   const code = makeCode();
   await set(ref(db, "rooms/" + code), {
-    created: Date.now(),
-    phase: "lobby",
-    host: myId,
-    players: {
-      [myId]: { name: myName, team: "", role: "player" }
+    pub: {
+      created: Date.now(),
+      phase: "lobby",
+      host: myId,
+      players: {
+        [myId]: { name: myName, team: "", role: "player" }
+      }
     }
   });
   enterRoom(code);
@@ -140,9 +165,9 @@ window.joinRoom = async function () {
   const code = document.getElementById("codeInput").value.trim().toUpperCase();
   if (!myName) { showError("Please enter your name first."); return; }
   if (code.length !== 5) { showError("Room code must be 5 letters."); return; }
-  const snap = await get(ref(db, "rooms/" + code));
+  const snap = await get(ref(db, "rooms/" + code + "/pub"));
   if (!snap.exists()) { showError("Room not found. Check the code."); return; }
-  await update(ref(db, "rooms/" + code + "/players/" + myId), {
+  await update(ref(db, "rooms/" + code + "/pub/players/" + myId), {
     name: myName, team: "", role: "player"
   });
   enterRoom(code);
@@ -151,7 +176,7 @@ window.joinRoom = async function () {
 // ===== ENTER ROOM: listen for live updates =====
 function enterRoom(code) {
   roomCode = code;
-  onValue(ref(db, "rooms/" + code), snap => {
+  onValue(ref(db, "rooms/" + code + "/pub"), snap => {
     roomData = snap.val();
     if (!roomData) return;
     render();
@@ -160,7 +185,7 @@ function enterRoom(code) {
 
 // ===== LOBBY =====
 window.pickTeam = async function (team) {
-  await update(ref(db, "rooms/" + roomCode + "/players/" + myId), { team: team, role: "player" });
+  await update(pubRef("players/" + myId), { team: team, role: "player" });
 };
 
 window.becomeLeader = async function () {
@@ -173,11 +198,11 @@ window.becomeLeader = async function () {
       return;
     }
   }
-  await update(ref(db, "rooms/" + roomCode + "/players/" + myId), { role: "leader" });
+  await update(pubRef("players/" + myId), { role: "leader" });
 };
 
 window.stepDown = async function () {
-  await update(ref(db, "rooms/" + roomCode + "/players/" + myId), { role: "player" });
+  await update(pubRef("players/" + myId), { role: "player" });
 };
 
 function renderLobby() {
@@ -238,25 +263,32 @@ window.startGame = async function () {
     alert("At least two teams need a leader and a player each.");
     return;
   }
-  const words = shuffle(WORDS).slice(0, 25);
+  const total = TEAMS.length * CARDS_PER_TEAM + NEUTRAL_CARDS + 1;
+  const words = shuffle(WORDS).slice(0, total);
   const colors = [];
-  TEAMS.forEach(t => { for (let i = 0; i < 5; i++) colors.push(active.includes(t) ? t : "neutral"); });
-  for (let i = 0; i < 4; i++) colors.push("neutral");
+  TEAMS.forEach(t => { for (let i = 0; i < CARDS_PER_TEAM; i++) colors.push(active.includes(t) ? t : "neutral"); });
+  for (let i = 0; i < NEUTRAL_CARDS; i++) colors.push("neutral");
   colors.push("assassin");
   const key = shuffle(colors);
-  const cards = words.map((w, i) => ({ word: w, color: key[i], revealed: false }));
+  const cards = words.map(w => ({ word: w, revealed: false }));
+  const left = {};
   const eliminated = {};
-  TEAMS.forEach(t => { if (!active.includes(t)) eliminated[t] = true; });
-  await update(ref(db, "rooms/" + roomCode), {
-    phase: "game",
-    cards: cards,
-    turn: TEAMS.indexOf(active[0]),
-    hint: null,
-    hintNum: 0,
-    guessesLeft: 0,
-    eliminated: Object.keys(eliminated).length ? eliminated : null,
-    winner: null
+  TEAMS.forEach(t => {
+    if (active.includes(t)) left[t] = CARDS_PER_TEAM;
+    else eliminated[t] = true;
   });
+  const updates = {};
+  updates["key"] = key;
+  updates["pub/phase"] = "game";
+  updates["pub/cards"] = cards;
+  updates["pub/left"] = left;
+  updates["pub/turn"] = TEAMS.indexOf(active[0]);
+  updates["pub/hint"] = null;
+  updates["pub/hintNum"] = 0;
+  updates["pub/guessesLeft"] = 0;
+  updates["pub/eliminated"] = Object.keys(eliminated).length ? eliminated : null;
+  updates["pub/winner"] = null;
+  await update(ref(db, "rooms/" + roomCode), updates);
 };
 
 // ===== GAME ACTIONS =====
@@ -264,7 +296,7 @@ window.giveClue = async function () {
   const word = document.getElementById("clueWord").value.trim();
   const num = parseInt(document.getElementById("clueNum").value, 10);
   if (!word) { alert("Type a clue first."); return; }
-  await update(ref(db, "rooms/" + roomCode), {
+  await update(pubRef(), {
     hint: word,
     hintNum: num,
     guessesLeft: num + 1
@@ -276,27 +308,33 @@ window.guessCard = async function (i) {
   const card = cards[i];
   if (!card || card.revealed || roomData.winner) return;
   const team = TEAMS[roomData.turn || 0];
+  // Read only this one card's colour from the key.
+  const snap = await get(ref(db, "rooms/" + roomCode + "/key/" + i));
+  const color = snap.val();
+  if (!color) return;
   const eliminated = Object.assign({}, roomData.eliminated || {});
+  const left = Object.assign({}, roomData.left || {});
   const updates = {};
   updates["cards/" + i + "/revealed"] = true;
+  updates["cards/" + i + "/color"] = color;
+  if (left[color] !== undefined) {
+    left[color] = left[color] - 1;
+    updates["left/" + color] = left[color];
+  }
   let guessesLeft = (roomData.guessesLeft || 0) - 1;
   let endTurn = false;
-  if (card.color === team) {
+  if (color === team) {
     if (guessesLeft <= 0) endTurn = true;
-  } else if (card.color === "assassin") {
+  } else if (color === "assassin") {
     eliminated[team] = true;
     updates["eliminated/" + team] = true;
     endTurn = true;
   } else {
     endTurn = true;
   }
-  const newCards = cards.map((c, j) => (j === i ? Object.assign({}, c, { revealed: true }) : c));
   let winner = null;
   for (const t of TEAMS) {
-    if (!eliminated[t]) {
-      const left = newCards.filter(c => c.color === t && !c.revealed).length;
-      if (left === 0) { winner = t; break; }
-    }
+    if (!eliminated[t] && left[t] === 0) { winner = t; break; }
   }
   if (!winner) {
     const alive = TEAMS.filter(t => !eliminated[t]);
@@ -311,12 +349,12 @@ window.guessCard = async function (i) {
   } else {
     updates["guessesLeft"] = guessesLeft;
   }
-  await update(ref(db, "rooms/" + roomCode), updates);
+  await update(pubRef(), updates);
 };
 
 window.endTurn = async function () {
   const eliminated = roomData.eliminated || {};
-  await update(ref(db, "rooms/" + roomCode), {
+  await update(pubRef(), {
     turn: nextTurn(roomData.turn || 0, eliminated),
     hint: null,
     guessesLeft: 0
@@ -324,16 +362,18 @@ window.endTurn = async function () {
 };
 
 window.playAgain = async function () {
-  await update(ref(db, "rooms/" + roomCode), {
-    phase: "lobby",
-    cards: null,
-    turn: 0,
-    hint: null,
-    hintNum: null,
-    guessesLeft: null,
-    eliminated: null,
-    winner: null
-  });
+  const updates = {};
+  updates["key"] = null;
+  updates["pub/phase"] = "lobby";
+  updates["pub/cards"] = null;
+  updates["pub/left"] = null;
+  updates["pub/turn"] = 0;
+  updates["pub/hint"] = null;
+  updates["pub/hintNum"] = null;
+  updates["pub/guessesLeft"] = null;
+  updates["pub/eliminated"] = null;
+  updates["pub/winner"] = null;
+  await update(ref(db, "rooms/" + roomCode), updates);
 };
 
 // ===== GAME SCREEN =====
@@ -343,6 +383,7 @@ function renderGame() {
   const me = players[myId] || { team: "", role: "player" };
   const cards = roomData.cards || [];
   const eliminated = roomData.eliminated || {};
+  const left = roomData.left || {};
   const turnTeam = TEAMS[roomData.turn || 0];
   const winner = roomData.winner || "";
   const isLeader = me.role === "leader";
@@ -364,8 +405,7 @@ function renderGame() {
 
   html += "<div class='info'>";
   TEAMS.forEach(t => {
-    const left = cards.filter(c => c.color === t && !c.revealed).length;
-    html += "<span style='margin:0 6px'>" + teamLabel(t) + ": " + (eliminated[t] ? "out" : left + " left") + "</span>";
+    html += "<span style='margin:0 6px'>" + teamLabel(t) + ": " + (eliminated[t] ? "out" : (left[t] || 0) + " left") + "</span>";
   });
   html += "</div>";
 
@@ -375,7 +415,7 @@ function renderGame() {
     } else if (myTurn && isLeader) {
       html += "<div class='info'>Give your team a clue:<br>";
       html += "<input id='clueWord' placeholder='Your clue' maxlength='30'><br>";
-      html += "<select id='clueNum'><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select><br>";
+      html += "<select id='clueNum'><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select><br>";
       html += "<button onclick='giveClue()'>Give Clue</button></div>";
     } else {
       html += "<div class='info small'>Waiting for the " + teamLabel(turnTeam) + " leader to give a clue...</div>";
@@ -387,8 +427,8 @@ function renderGame() {
     let cls = "card";
     if (c.revealed) {
       cls += " " + c.color + " revealed";
-    } else if (isLeader) {
-      cls += " " + c.color + " leader-view";
+    } else if (isLeader && keyData && keyData[i]) {
+      cls += " " + keyData[i] + " leader-view";
     }
     const canClick = myTurn && !isLeader && roomData.hint && !c.revealed;
     if (canClick) cls += " clickable";
@@ -407,6 +447,8 @@ function renderGame() {
 }
 
 function render() {
+  const me = (roomData.players || {})[myId];
+  syncKeyListener(!!me && me.role === "leader");
   if (roomData.phase === "game") {
     renderGame();
   } else {
