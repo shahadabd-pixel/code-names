@@ -107,12 +107,12 @@
     background: linear-gradient(160deg, rgba(255,255,255,.14), rgba(255,255,255,.03));
     border: 1px solid var(--glass-b); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
     box-shadow: 0 18px 0 rgba(0,0,0,.35), 0 30px 60px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.25); }
-  .card { position: relative; height: 62px; perspective: 600px; transform-style: preserve-3d; cursor: default; user-select: none; }
+  .card { position: relative; height: 62px; min-width: 0; perspective: 600px; transform-style: preserve-3d; cursor: default; user-select: none; }
   .card .inner { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .7s cubic-bezier(.3,1.4,.5,1); }
   .card.is-flipped .inner { transform: rotateY(180deg); }
   .face { position: absolute; inset: 0; border-radius: 10px; display: flex; align-items: center; justify-content: center;
     backface-visibility: hidden; -webkit-backface-visibility: hidden; padding: 2px;
-    font-weight: 800; font-size: 11.5px; letter-spacing: .3px; word-break: break-word; line-height: 1.1; }
+    font-weight: 800; font-size: 11.5px; letter-spacing: .3px; overflow-wrap: anywhere; line-height: 1.1; }
   .face.front { --c: var(--paper); --d: var(--paper-d); background: linear-gradient(160deg, #fffaf0 0%, var(--c) 60%); color: #2d2416;
     box-shadow: 0 5px 0 var(--d), 0 9px 14px rgba(0,0,0,.45), inset 0 0 0 2px rgba(255,255,255,.6); }
   .face.back { transform: rotateY(180deg); color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.5);
@@ -125,6 +125,7 @@
   .front.key { box-shadow: 0 5px 0 var(--d), 0 9px 14px rgba(0,0,0,.45), inset 0 -10px 0 var(--k); }
   .front.key.red { --k: var(--red); } .front.key.blue { --k: var(--blue); } .front.key.green { --k: var(--green); }
   .front.key.yellow { --k: var(--yellow); } .front.key.neutral { --k: #9aa5b1; } .front.key.assassin { --k: #111; color: #b00020; }
+  .face.long { font-size: 9.5px; letter-spacing: 0; }
   .card.done .back { opacity: .55; }
   .card.clickable { cursor: pointer; }
   .card.clickable .inner { animation: bob 2.4s ease-in-out infinite; animation-delay: var(--delay, 0s); }
@@ -145,7 +146,7 @@
   .team-box b { color: var(--c); }
   .team-box.red { --c: var(--red); } .team-box.blue { --c: var(--blue); } .team-box.green { --c: var(--green); } .team-box.yellow { --c: var(--yellow); }
   .code { font-family: "Lilita One", "Rubik", sans-serif; font-size: 40px; letter-spacing: 6px; text-shadow: 0 3px 0 rgba(0,0,0,.4); }
-  @media (max-width: 380px) { .face { font-size: 10px; } .card { height: 56px; } h1 { font-size: 36px; } }
+  @media (max-width: 380px) { .face { font-size: 10px; } .face.long { font-size: 8.5px; } .card { height: 56px; } h1 { font-size: 36px; } }
   @media (prefers-reduced-motion: reduce) { .floater, .orb, h1, .card.clickable .inner { animation: none !important; } }
 </style>
 </head>
@@ -205,9 +206,21 @@ function now() { return Date.now() + serverOffset; }
 
 // ===== SOUNDS (made in the browser, no files needed) =====
 let audioCtx = null;
+const VOLUME = 2.2;       // master volume: loud, for big screens and events
+let masterOut = null, soundIn = null;
 function unlockAudio() {
   try {
-    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      // Loud output for events: a compressor keeps it loud without crackling
+      const comp = audioCtx.createDynamicsCompressor();
+      comp.threshold.value = -18; comp.knee.value = 6; comp.ratio.value = 8;
+      comp.attack.value = 0.003; comp.release.value = 0.2;
+      masterOut = audioCtx.createGain();
+      masterOut.gain.value = VOLUME;
+      comp.connect(masterOut); masterOut.connect(audioCtx.destination);
+      soundIn = comp;
+    }
     if (audioCtx.state === "suspended") audioCtx.resume();
   } catch (e) {}
 }
@@ -222,9 +235,9 @@ function tone(freq, start, dur, type, vol) {
   o.type = type || "sine";
   o.frequency.setValueAtTime(freq, t0);
   g.gain.setValueAtTime(0.0001, t0);
-  g.gain.exponentialRampToValueAtTime(vol || 0.3, t0 + 0.02);
+  g.gain.exponentialRampToValueAtTime(Math.min(1, (vol || 0.3) * 2), t0 + 0.02);
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  o.connect(g); g.connect(audioCtx.destination);
+  o.connect(g); g.connect(soundIn || audioCtx.destination);
   o.start(t0); o.stop(t0 + dur + 0.05);
 }
 
@@ -312,7 +325,7 @@ function confetti() {
 }
 
 // ===== WORDS =====
-const WORDS = ["APPLE","BANK","BAT","BEACH","BELL","BOARD","BRIDGE","BRUSH","CAKE","CAMP","CASTLE","CHAIR","CLOUD","CLOCK","COAST","CROWN","DESERT","DOCTOR","DRAGON","EAGLE","ENGINE","FIELD","FIRE","FOREST","GARDEN","GHOST","GLASS","GOLD","HAMMER","HONEY","HORSE","ISLAND","JUNGLE","KEY","KING","KNIFE","LAMP","LEMON","LION","MAGIC","MIRROR","MOON","MOUNTAIN","NIGHT","OCEAN","PAINT","PALACE","PEARL","PILOT","PIRATE","PLANET","QUEEN","RIVER","ROBOT","ROCKET","SHADOW","SHIP","SNOW","SPIDER","STAR","STORM","SWORD","TABLE","TIGER","TOWER","TRAIN","TREE","VOLCANO","WATER","WHEEL","WINDOW","WOLF","ZEBRA"];
+const WORDS = ["APPLE","BANANA","CHERRY","GRAPE","LEMON","LIME","MANGO","MELON","ORANGE","PEACH","PEAR","PLUM","KIWI","COCONUT","PINEAPPLE","BLUEBERRY","RASPBERRY","OLIVE","TOMATO","POTATO","CARROT","ONION","GARLIC","PEPPER","CORN","BEAN","PEA","RICE","BREAD","BUTTER","CHEESE","CAKE","COOKIE","CANDY","CHOCOLATE","HONEY","SUGAR","SALT","SOUP","SALAD","PIZZA","PASTA","BURGER","SANDWICH","TACO","NOODLE","EGG","MILK","JUICE","COFFEE","TEA","WATER","WINE","SODA","YOGURT","CREAM","PIE","DONUT","MUFFIN","PANCAKE","WAFFLE","CEREAL","POPCORN","PICKLE","MUSTARD","KETCHUP","SAUCE","JAM","TOAST","BACON","SAUSAGE","STEAK","CHICKEN","TURKEY","HAM","FISH","SHRIMP","LOBSTER","CRAB","OYSTER","DOG","CAT","HORSE","COW","PIG","SHEEP","GOAT","DUCK","GOOSE","RABBIT","MOUSE","RAT","HAMSTER","LION","TIGER","BEAR","WOLF","FOX","DEER","MOOSE","ELK","ZEBRA","GIRAFFE","ELEPHANT","RHINO","HIPPO","MONKEY","GORILLA","PANDA","KOALA","KANGAROO","CAMEL","LLAMA","DONKEY","MULE","BAT","OWL","EAGLE","HAWK","FALCON","PARROT","PENGUIN","SWAN","CROW","RAVEN","PIGEON","ROBIN","SPARROW","FLAMINGO","PEACOCK","OSTRICH","SNAKE","LIZARD","TURTLE","FROG","TOAD","CROCODILE","ALLIGATOR","DINOSAUR","DRAGON","WHALE","DOLPHIN","SHARK","OCTOPUS","SQUID","JELLYFISH","SEAL","WALRUS","OTTER","BEAVER","SQUIRREL","HEDGEHOG","SKUNK","RACCOON","SPIDER","ANT","BEE","WASP","FLY","MOSQUITO","BUTTERFLY","MOTH","BEETLE","LADYBUG","WORM","SNAIL","SLUG","SCORPION","STARFISH","UNICORN","PHOENIX","GRIFFIN","MERMAID","HEAD","FACE","EYE","EAR","NOSE","MOUTH","LIP","TOOTH","TONGUE","NECK","SHOULDER","ARM","ELBOW","HAND","FINGER","THUMB","NAIL","CHEST","HEART","LUNG","STOMACH","BACK","HIP","LEG","KNEE","FOOT","TOE","SKIN","BONE","BLOOD","BRAIN","HAIR","BEARD","HOUSE","HOME","ROOM","KITCHEN","BEDROOM","BATHROOM","GARAGE","GARDEN","YARD","ROOF","WALL","FLOOR","DOOR","WINDOW","STAIRS","BASEMENT","ATTIC","CHIMNEY","FENCE","GATE","PORCH","BALCONY","CLOSET","HALLWAY","OFFICE","LIBRARY","SCHOOL","CHURCH","TEMPLE","CASTLE","PALACE","TOWER","BRIDGE","TUNNEL","ROAD","STREET","HIGHWAY","AIRPORT","STATION","HARBOR","PORT","MARKET","MALL","SHOP","STORE","BANK","HOSPITAL","HOTEL","MUSEUM","THEATER","CINEMA","STADIUM","ZOO","FARM","BARN","FACTORY","PRISON","JAIL","COURT","PARK","BEACH","ISLAND","DESERT","JUNGLE","FOREST","MOUNTAIN","HILL","VALLEY","CANYON","CAVE","VOLCANO","RIVER","LAKE","OCEAN","SEA","POND","WATERFALL","GLACIER","SWAMP","FIELD","MEADOW","CLIFF","COAST","SHORE","BAY","CITY","TOWN","VILLAGE","CAPITAL","CHAIR","TABLE","BED","SOFA","COUCH","DESK","SHELF","LAMP","CLOCK","MIRROR","CARPET","RUG","PILLOW","BLANKET","CURTAIN","CUP","PLATE","BOWL","FORK","KNIFE","SPOON","PAN","POT","OVEN","STOVE","FRIDGE","SINK","BOTTLE","JAR","BOX","BAG","BASKET","BUCKET","BROOM","MOP","TOWEL","SOAP","BRUSH","COMB","CANDLE","VASE","FRAME","KEY","LOCK","CHAIN","ROPE","STRING","NEEDLE","THREAD","BUTTON","ZIPPER","POCKET","WALLET","PURSE","UMBRELLA","LADDER","HAMMER","SCREW","SAW","DRILL","WRENCH","SHOVEL","AXE","TAPE","GLUE","SCISSORS","PEN","PENCIL","PAPER","BOOK","NOTEBOOK","LETTER","ENVELOPE","STAMP","CARD","MAP","GLOBE","CALENDAR","TICKET","COIN","MONEY","DIAMOND","GOLD","SILVER","PEARL","RUBY","CRYSTAL","RING","NECKLACE","BRACELET","CROWN","WATCH","GLASSES","HAT","CAP","HELMET","SCARF","GLOVE","SOCK","SHOE","BOOT","SANDAL","SHIRT","DRESS","SKIRT","JACKET","COAT","SWEATER","SUIT","TIE","BELT","UNIFORM","MASK","COSTUME","CAR","BUS","TRUCK","VAN","TAXI","TRAIN","PLANE","JET","ROCKET","SHIP","BOAT","YACHT","CANOE","SUBMARINE","BICYCLE","SCOOTER","TRACTOR","TANK","AMBULANCE","WAGON","SLED","ENGINE","WHEEL","TIRE","ANCHOR","SAIL","PARACHUTE","BALLOON","PHONE","COMPUTER","LAPTOP","TABLET","KEYBOARD","SCREEN","CAMERA","RADIO","SPEAKER","BATTERY","CABLE","CHARGER","ROBOT","SATELLITE","TELESCOPE","MAGNET","LASER","PRINTER","DRONE","SUN","MOON","STAR","PLANET","COMET","METEOR","GALAXY","SKY","CLOUD","RAIN","SNOW","ICE","STORM","THUNDER","LIGHTNING","WIND","TORNADO","HURRICANE","RAINBOW","FOG","FROST","FIRE","FLAME","SMOKE","ASH","DUST","SAND","STONE","ROCK","MUD","CLAY","METAL","IRON","STEEL","COPPER","GLASS","WOOD","PLASTIC","RUBBER","KING","QUEEN","PRINCE","PRINCESS","KNIGHT","WIZARD","WITCH","GHOST","VAMPIRE","ZOMBIE","PIRATE","NINJA","SAMURAI","COWBOY","SOLDIER","SAILOR","PILOT","CAPTAIN","DOCTOR","NURSE","TEACHER","STUDENT","CHEF","BAKER","FARMER","POLICE","JUDGE","LAWYER","ARTIST","SINGER","DANCER","ACTOR","CLOWN","MAGICIAN","SPY","DETECTIVE","THIEF","HERO","GIANT","DWARF","ELF","FAIRY","ANGEL","DEVIL","MONSTER","ALIEN","ASTRONAUT","SCIENTIST","ENGINEER","BUILDER","PLUMBER","PAINTER","WRITER","POET","FOOTBALL","SOCCER","BASEBALL","TENNIS","GOLF","HOCKEY","BOXING","CHESS","CARDS","DICE","PUZZLE","GAME","GOAL","NET","BALL","RACKET","TROPHY","MEDAL","TEAM","RACE","MARATHON","SWIM","SURF","SKI","SKATE","DANCE","SONG","MUSIC","PIANO","GUITAR","DRUM","VIOLIN","FLUTE","TRUMPET","HARP","BELL","WHISTLE","BAND","CONCERT","OPERA","MOVIE","SHOW","PARTY","WEDDING","BIRTHDAY","HOLIDAY","PICNIC","CAMP","TENT","COMPASS","SPRING","SUMMER","AUTUMN","WINTER","MORNING","NIGHT","MIDNIGHT","NOON","DAWN","SUNSET","WEEK","MONTH","YEAR","CENTURY","TODAY","TOMORROW","LOVE","PEACE","WAR","BATTLE","ARMY","NAVY","EMPIRE","KINGDOM","NATION","FLAG","BORDER","LAW","CRIME","PRIZE","GIFT","SECRET","MYSTERY","DREAM","NIGHTMARE","STORY","LEGEND","MYTH","MAGIC","SPELL","CURSE","LUCK","CHANCE","FORTUNE","SHADOW","LIGHT","DARK","SOUND","VOICE","ECHO","SILENCE","NOISE","SMELL","TASTE","TOUCH","CIRCLE","SQUARE","TRIANGLE","LINE","POINT","CORNER","EDGE","CENTER","MIDDLE","TOP","BOTTOM","RED","BLUE","GREEN","YELLOW","BLACK","WHITE","PINK","PURPLE","BROWN","GRAY","NORTH","SOUTH","EAST","WEST","LEFT","RIGHT","HOLE","WAVE","TIDE","CURRENT","BUBBLE","DROP","POOL","WELL","FOUNTAIN","TREE","FLOWER","ROSE","TULIP","DAISY","LILY","SUNFLOWER","GRASS","LEAF","ROOT","SEED","BRANCH","BUSH","VINE","CACTUS","BAMBOO","OAK","PINE","PALM","MAPLE","MUSHROOM","MOSS","WEED","PAINT","CANVAS","STATUE","SCULPTURE","PHOTO","PICTURE","POSTER","SIGN","BANNER","BADGE","LABEL","LOGO","ALARM","ALBUM","ANGLE","ANKLE","APRON","ARCH","ARROW","ATLAS","AVOCADO","BAKERY","BANDAGE","BARREL","BASIN","BEAK","BEAM","BENCH","BERRY","BIN","BLADE","BLENDER","BLOSSOM","BOARD","BOLT","BOMB","BONNET","BOW","BRICK","BRIDE","BROCCOLI","BUCKLE","BULB","BULLET","BUNNY","BURROW","CABBAGE","CABIN","CAGE","CALF","CANAL","CANNON","CAPE","CART","CATHEDRAL","CELLO","CHALK","CHAPEL","CHARM","CHEEK","CHIN","CHIP","CLOAK","CLOVER","COACH","COLLAR","CONE","CORK","COTTON","CRADLE","CRANE","CRAYON","CRIB","CRUST","CUB","CUBE","CUPCAKE","CUSHION","DAGGER","DART","DECK","DEN","DIARY","DIME","DISH","DOME","DOUGH","DRAGONFLY","DRAWER","DUNE","EEL","EMBER","EMERALD","FANG","FEATHER","FERRY","FIDDLE","FIG","FLASK","FOAM","FOSSIL","FUDGE","FUR","GEM","GENIE","GINGER","GOBLIN","GOWN","GRAVEL","GRILL","GUM","HAMMOCK","HATCH","HAY","HEN","HIVE","HOOK","HORN","HOSE","HUT","IGLOO","INK","JEANS","JELLY","JEWEL","KETTLE","KITE","KNOT","LACE","LAGOON","LANTERN","LASSO","LAVA","LEMONADE","LENS","LETTUCE","LOCKET","LOG","LOLLIPOP","MAMMOTH","MANE","MANTLE","MARBLE","MAZE","MILL","MINT","MITTEN","MOAT","MOLE","MUG","NEST","NICKEL","NUT","OAR","OASIS","OGRE","ORBIT","ORCHARD","ORGAN","PADDLE","PAIL","PARADE","PARCEL","PAW","PEANUT","PEBBLE","PEDAL","PELICAN","PENNY","PET","PILLAR","PIN","PIPE","PITCH","PLANK","PLUG","PONY","POTION","POUCH","PRISM","PUMPKIN","PUPPET","PUPPY","PYRAMID","QUILT","RAFT","RAIL","RAKE","RAM","RANCH","RAZOR","REEF","RIBBON","RIDER","RIFLE","RINK","ROD","ROOSTER","RULER","SADDLE","SAFE","SALMON","SAUCER","SCALE","SCROLL","SHED","SHELL","SHIELD","SILK","SKELETON","SKETCH","SKULL","SLIPPER","SLOPE","SOCKET","SPEAR","SPHINX","SPICE","SPIKE","SPINACH","SPINE","SPONGE","SPRAY","SQUASH","STABLE","STAFF","STEAM","STEM","STOOL","STRAW","STREAM","SWORD","SYRUP","TAIL","TARGET","THORN","THRONE","TIARA","TOMB","TOOL","TORCH","TOY","TRACK","TRAIL","TRAP","TRAY","TREASURE","TROLLEY","TRUNK","TUSK","TWIG","VAULT","VELVET","VEST","WALNUT","WAND","WEB","WHEAT","WHIP","WIG","WINDMILL","WING","WOOL","YARN","YOLK","ACORN","ADVENTURE","AIRSHIP","ALLEY","AMBER","APE","APARTMENT","AQUARIUM","ARCADE","ARENA","ARMOR","ARROWHEAD","ASTEROID","AUCTION","AURORA","AVALANCHE","BACKPACK","BADGER","BAGEL","BALLET","BANDIT","BANJO","BARK","BATHTUB","BEACON","BEAD","BEDROLL","BEEHIVE","BEET","BISCUIT","BLIZZARD","BLIMP","BLUEBIRD","BOBSLED","BONFIRE","BOOKMARK","BOOMERANG","BOULDER","BOWTIE","BOXER","BRACKET","BREEZE","BUBBLEGUM","BUFFALO","BUGLE","BULLDOZER","BUMBLEBEE","BUN","BURRITO","CAFE","CAMPFIRE","CARAMEL","CARDBOARD","CARGO","CARNIVAL","CAROUSEL","CASHEW","CASINO","CATAPULT","CAULDRON","CAVERN","CELLAR","CHAINSAW","CHAMPION","CHEETAH","CHIPMUNK","CITADEL","CLAM","CLARINET","CLAW","CLIPBOARD","CLOCKWORK","COCOON","CORAL","CORRIDOR","COTTAGE","COYOTE","CRATER","CRICKET","CROSSBOW","CUCUMBER","CUPBOARD","CYCLONE","DANDELION","DIPLOMA","DOORBELL","DUMPLING","DUNGEON","EASEL","ECLIPSE","ELEVATOR","ERASER","ESCALATOR","EXPLORER","FERRET","FIREFLY","FIREPLACE","FIREWORK","FISHBOWL","FLEET","FLIPPER","FREEZER","FRIES","GARGOYLE","GAZEBO","GEYSER","GLADIATOR","GLIDER","GOBLET","GOGGLES","GONDOLA","GOPHER","GUARD","HAMBURGER","HANDBAG","HANGER","HARMONICA","HATCHET","HEADLIGHT","HEDGE","HERMIT","HONEYCOMB","HOODIE","HORSESHOE","HOURGLASS","HYDRANT","ICEBERG","ICICLE","IGUANA","JACKAL","JAGUAR","JIGSAW","JOCKEY","JOURNAL","JOYSTICK","JUKEBOX","KAYAK","KEYHOLE","KITTEN","LAMB","LEMUR","LEOPARD","LIBRARIAN","LIMOUSINE","LUNCHBOX","MAILBOX","MANSION","MATTRESS","MICROWAVE","MILKSHAKE","MINOTAUR","MONASTERY","MONSOON","MOTEL","MUMMY","MUSTACHE","NAPKIN","NUGGET","OATMEAL","OMELET","ORCHESTRA","PAJAMAS","PANTHER","PASSPORT","PHARAOH","PINBALL","PLATYPUS","POLAR","PORCUPINE","POSTCARD","PRETZEL","PROPELLER","PUDDING","PUDDLE","PUFFIN","PYTHON","QUARRY","RADAR","RECIPE","REFEREE","REINDEER","REMOTE","SAPPHIRE","SAXOPHONE","SCARECROW","SEAHORSE","SEESAW","SHAMPOO","SHERIFF","SHIPWRECK","SLOTH","SLIDE","SNOWBALL","SNOWMAN","SPACESHIP","SPRINKLER","STINGRAY","SUBWAY","SUITCASE","SUNDAE","SURFBOARD","SWING","SWORDFISH","TADPOLE","TEAPOT","TEDDY","TERMITE","TOASTER","TOBOGGAN","TORTOISE","TOUCAN","TREEHOUSE","TRICYCLE","TROMBONE","TUBA","TUGBOAT","TURBAN","TUXEDO","UTENSIL","VACUUM","VENDING","VIKING","VULTURE","WAITER","WARDROBE","WARRIOR","WEASEL","WEREWOLF","WHIRLPOOL","XYLOPHONE","YETI","YOYO"];
 
 const TEAMS = ["red", "blue", "green", "yellow"];
 const CARDS_PER_TEAM = 6;
@@ -351,6 +364,14 @@ function shuffle(arr) {
 
 function esc(s) {
   return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+}
+
+function toast(msg) {
+  const t = document.createElement("div");
+  t.textContent = msg;
+  t.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9;background:#ff4757;color:#fff;padding:12px 18px;border-radius:14px;font-weight:800;box-shadow:0 6px 0 #b3202d";
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2600);
 }
 
 function showError(msg) {
@@ -421,11 +442,11 @@ window.pickTeam = async function (team) {
 
 window.becomeLeader = async function () {
   const me = roomData.players[myId];
-  if (!me || !me.team) { alert("Pick a team first."); return; }
+  if (!me || !me.team) { toast("Pick a team first."); return; }
   const players = roomData.players;
   for (const id in players) {
     if (players[id].team === me.team && players[id].role === "leader" && id !== myId) {
-      alert("This team already has a leader.");
+      toast("This team already has a leader.");
       return;
     }
   }
@@ -440,7 +461,12 @@ function renderLobby() {
   showScreen("lobbyScreen");
   const players = roomData.players || {};
   const me = players[myId] || { team: "", role: "player" };
-  let html = "<div class='info'><span class='small'>ROOM CODE</span><div class='code'>" + roomCode + "</div><span class='small'>Share this code with your friends</span></div>";
+  let html = "";
+  if (roomData.host === myId) {
+    html += "<button class='big yellow' style='font-size:20px' onclick='testGame()'>🧪 TEST ALONE</button>" +
+      "<div class='small'>Play every team by yourself to check the cards, sounds and timers.</div>";
+  }
+  html += "<div class='info'><span class='small'>ROOM CODE</span><div class='code'>" + roomCode + "</div><span class='small'>Share this code with your friends</span></div>";
   html += "<div class='info'><span class='small'>Pick your team</span><br>";
   TEAMS.forEach(t => {
     html += "<button class='" + t + (me.team === t ? " picked" : "") + "' onclick=\"pickTeam('" + t + "')\">" + teamLabel(t) + "</button>";
@@ -472,11 +498,39 @@ function renderLobby() {
   if (noTeam.length) html += "<div style='margin-top:8px'><b>Waiting to pick a team</b><br>" + noTeam.join(", ") + "</div>";
   html += "</div>";
   if (roomData.host === myId) {
-    html += "<button onclick='startGame()'>Start Game</button>";
+    html += "<div id='startMsg' class='small' style='color:#ffd166;font-weight:600'></div>" +
+      "<button class='big' onclick='startGame()'>▶ Start Game</button><br>" +
+      "<button class='yellow' onclick='testGame()'>🧪 Test alone</button>";
   } else {
     html += "<div class='small'>Waiting for the host to start the game...</div>";
   }
   document.getElementById("lobbyScreen").innerHTML = html;
+}
+
+// A fresh board: 25 random words out of the big list, 6 per team, 1 assassin
+function dealFields() {
+  const words = shuffle(WORDS).slice(0, 25);
+  const colors = [];
+  TEAMS.forEach(t => { for (let i = 0; i < CARDS_PER_TEAM; i++) colors.push(t); });
+  colors.push("assassin");
+  while (colors.length < 25) colors.push("neutral");
+  const key = shuffle(colors);
+  const cards = words.map((w, i) => ({ word: w, color: key[i], revealed: false }));
+  return {
+    phase: "game",
+    gameId: Math.random().toString(36).slice(2),
+    cards: cards,
+    turn: Math.floor(Math.random() * TEAMS.length),
+    hint: "",
+    hintNum: 0,
+    guessesLeft: 0,
+    deadline: now() + LEADER_SECONDS * 1000,
+    eliminated: null,
+    winner: null,
+    sound: "hint",
+    soundId: Math.random().toString(36).slice(2),
+    lastMove: "A new game has started!"
+  };
 }
 
 window.startGame = async function () {
@@ -488,32 +542,36 @@ window.startGame = async function () {
       if (players[id].team === t && players[id].role !== "leader") hasPlayer = true;
     }
     if (!hasLeader || !hasPlayer) {
-      alert("Each team needs one leader and at least one player. Check the " + t + " team.");
+      const m = document.getElementById("startMsg");
+      if (m) m.textContent = "Each team needs a leader and at least one player (check " + teamLabel(t) + "). To try it alone, press TEST ALONE.";
       return;
     }
   }
-  const words = shuffle(WORDS).slice(0, 25);
-  const colors = [];
-  TEAMS.forEach(t => { for (let i = 0; i < CARDS_PER_TEAM; i++) colors.push(t); });
-  colors.push("assassin");
-  while (colors.length < 25) colors.push("neutral");
-  const key = shuffle(colors);
-  const cards = words.map((w, i) => ({ word: w, color: key[i], revealed: false }));
-  await update(ref(db, "rooms/" + roomCode), {
-    phase: "game",
-    cards: cards,
-    turn: Math.floor(Math.random() * TEAMS.length),
-    hint: "",
-    hintNum: 0,
-    guessesLeft: 0,
-    deadline: now() + LEADER_SECONDS * 1000,
-    eliminated: null,
-    winner: null,
-    sound: "hint",
-    soundId: Math.random().toString(36).slice(2),
-    lastMove: "The game has started!"
-  });
+  await update(ref(db, "rooms/" + roomCode), Object.assign(dealFields(), { test: false }));
 };
+
+// Test mode: the host plays every team alone
+window.testGame = async function () {
+  testRole = "leader";
+  await update(ref(db, "rooms/" + roomCode), Object.assign(dealFields(), { test: true }));
+};
+
+// New game with the same players and teams (host button during the game)
+window.newGame = async function () {
+  await update(ref(db, "rooms/" + roomCode), dealFields());
+};
+
+let testRole = "leader";
+window.setTestRole = function (r) { testRole = r; render(); };
+
+// Who am I right now? In test mode the host is whoever's turn it is.
+function getMe() {
+  const p = (roomData.players || {})[myId] || { team: "", role: "player", name: myName || "Host" };
+  if (roomData.test && roomData.host === myId && roomData.phase === "game") {
+    return { name: p.name, team: TEAMS[roomData.turn], role: testRole, testing: true };
+  }
+  return p;
+}
 
 // ===== GAME =====
 function soundFields(name) {
@@ -565,11 +623,11 @@ setInterval(() => {
 window.giveHint = async function () {
   const word = document.getElementById("hintInput").value.trim().toUpperCase();
   const num = parseInt(document.getElementById("hintNum").value, 10);
-  if (!word) { alert("Write a hint word."); return; }
-  if (word.includes(" ")) { alert("The hint must be one word."); return; }
+  if (!word) { toast("Write a hint word."); return; }
+  if (word.includes(" ")) { toast("The hint must be one word."); return; }
   const onBoard = getCards().some(c => !c.revealed && c.word === word);
-  if (onBoard) { alert("The hint can't be a word on the board."); return; }
-  const me = roomData.players[myId];
+  if (onBoard) { toast("The hint can't be a word on the board."); return; }
+  const me = getMe();
   await update(ref(db, "rooms/" + roomCode), Object.assign({
     hint: word,
     hintNum: num,
@@ -581,7 +639,7 @@ window.giveHint = async function () {
 
 window.endTurn = async function () {
   const elim = roomData.eliminated || {};
-  const me = roomData.players[myId];
+  const me = getMe();
   await update(ref(db, "rooms/" + roomCode), Object.assign(
     nextTurnFields(elim),
     { lastMove: esc(me.name) + " ended the " + teamLabel(TEAMS[roomData.turn]) + " turn." }
@@ -589,8 +647,7 @@ window.endTurn = async function () {
 };
 
 window.guess = async function (i) {
-  const players = roomData.players || {};
-  const me = players[myId];
+  const me = getMe();
   const team = TEAMS[roomData.turn];
   if (!me || me.team !== team || me.role === "leader" || !roomData.hint || roomData.winner) return;
   const cards = getCards();
@@ -660,52 +717,66 @@ window.backToLobby = async function () {
 // Remember which cards were already shown, so only new picks flip
 let seenRevealed = new Set();
 let boardSeen = false;
+let shownGameId = null;
 
 function renderGame() {
   showScreen("gameScreen");
-  const players = roomData.players || {};
-  const me = players[myId] || { team: "", role: "player", name: "" };
+  if (roomData.gameId !== shownGameId) { shownGameId = roomData.gameId; seenRevealed = new Set(); boardSeen = false; }
+  const me = getMe();
   const cards = getCards();
   const elim = roomData.eliminated || {};
   const turnTeam = TEAMS[roomData.turn];
   const isLeader = me.role === "leader";
   const myTurnAsPlayer = !roomData.winner && me.team === turnTeam && !isLeader && roomData.hint;
+  const isHost = roomData.host === myId;
   let html = "";
 
-  // Who am I
-  html += "<div class='small'>You are " + esc(me.name) + " — " +
-    (me.team ? teamLabel(me.team) + " " + (isLeader ? "leader" : "player") : "watching") + "</div>";
+  // Host tools: new game with the same players, and the test-mode role switch
+  if (isHost) {
+    html += "<div style='display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap'>" +
+      "<button class='gray' style='font-size:14px;padding:9px 14px' onclick='backToLobby()'>⟵ Lobby</button>" +
+      "<button class='green' style='font-size:14px;padding:9px 14px' onclick='newGame()'>↻ New Game</button></div>";
+  }
+  if (me.testing) {
+    html += "<div class='info' style='padding:8px'><span class='small'>🧪 TEST MODE — you play every team. View as:</span><br>" +
+      "<button class='" + (testRole === "leader" ? "" : "gray") + "' style='font-size:14px;padding:8px 14px' onclick=\"setTestRole('leader')\">Leader</button>" +
+      "<button class='" + (testRole === "player" ? "" : "gray") + "' style='font-size:14px;padding:8px 14px' onclick=\"setTestRole('player')\">Player</button></div>";
+  } else {
+    html += "<div class='small'>You are " + esc(me.name) + " — " +
+      (me.team ? teamLabel(me.team) + " " + (isLeader ? "leader ★" : "player") : "watching") + "</div>";
+  }
 
   // Scores: cards left per team
   html += "<div class='info scores'>";
   TEAMS.forEach(t => {
     const left = cards.filter(c => c.color === t && !c.revealed).length;
     const cls = "score " + t + (elim[t] ? " out" : "") + (t === turnTeam && !roomData.winner ? " now" : "");
-    html += "<span class='" + cls + "'>" + teamLabel(t) + ": " + left + "/" + CARDS_PER_TEAM + "</span>";
+    html += "<div class='" + cls + "'>" + teamLabel(t) + "<b>" + left + "/" + CARDS_PER_TEAM + "</b></div>";
   });
   html += "</div>";
 
   if (roomData.winner) {
-    html += "<div class='info winner'>🏆 " + teamLabel(roomData.winner) + " team wins!</div>";
-    if (roomData.host === myId) {
-      html += "<button onclick='backToLobby()'>Back to lobby / new game</button>";
+    html += "<div class='info winner'>🏆 " + teamLabel(roomData.winner) + " wins!</div>";
+    if (isHost) {
+      html += "<button class='big green' onclick='newGame()'>↻ Play again</button>";
     } else {
       html += "<div class='small'>Waiting for the host to start a new game...</div>";
     }
   } else {
-    html += "<div class='info'><b>" + teamLabel(turnTeam) + " team's turn</b> <span id='timer' class='timer'>" + Math.max(0, Math.ceil(((roomData.deadline || 0) - now()) / 1000)) + "s</span><br>" +
+    const secs = Math.max(0, Math.ceil(((roomData.deadline || 0) - now()) / 1000));
+    html += "<div class='info'><div class='turn'><span class='dot' style='background:var(--" + turnTeam + ");color:var(--" + turnTeam + ")'></span>" +
+      teamLabel(turnTeam) + " team's turn <span id='timer' class='timer" + (secs <= 5 ? " low" : "") + "'>" + secs + "s</span></div>" +
       "<span class='small'>" + (roomData.hint ? "Team: " + TEAM_SECONDS + "s to guess" : "Leader: " + LEADER_SECONDS + "s to give a hint") + "</span><br>";
     if (!roomData.hint) {
       if (isLeader && me.team === turnTeam) {
-        html += "Give your team a one-word hint and a number:<br>" +
-          "<input id='hintInput' placeholder='Hint word' maxlength='20'> " +
+        html += "<input id='hintInput' placeholder='One-word hint' maxlength='20' style='width:60%'> " +
           "<select id='hintNum'>" + [1,2,3,4,5,6].map(n => "<option>" + n + "</option>").join("") + "</select><br>" +
           "<button class='" + turnTeam + "' onclick='giveHint()'>Give hint</button>";
       } else {
         html += "<span class='small'>Waiting for the " + teamLabel(turnTeam) + " leader to give a hint...</span>";
       }
     } else {
-      html += "<div class='hint'>" + esc(roomData.hint) + " — " + roomData.hintNum + "</div>" +
+      html += "<div class='hint'>" + esc(roomData.hint) + " · " + roomData.hintNum + "</div>" +
         "<span class='small'>Guesses left: " + roomData.guessesLeft + "</span>";
       if (myTurnAsPlayer) {
         html += "<br><span class='small'>Tap a card to guess.</span><br><button class='gray' onclick='endTurn()'>End turn</button>";
@@ -714,21 +785,24 @@ function renderGame() {
     html += "</div>";
   }
 
-  // Board (3D)
-  html += "<div class='grid' style='display:block'><div class='board grid'>";
+  // Board (3D flip cards)
+  const toFlip = [];
+  html += "<div class='stage'><div class='board'>";
   cards.forEach((c, i) => {
     let cls = "card";
     if (c.revealed) {
-      cls += " " + c.color + " revealed";
-      if (!seenRevealed.has(i) && boardSeen) cls += " flip";
+      if (!seenRevealed.has(i) && boardSeen) toFlip.push(i); else cls += " is-flipped";
       seenRevealed.add(i);
-      if (isLeader) cls += " leader-done";
-    } else if (isLeader || roomData.winner) {
-      cls += " " + c.color;
+      if (isLeader) cls += " done";
     }
     const clickable = myTurnAsPlayer && !c.revealed;
     if (clickable) cls += " clickable";
-    html += "<div class='" + cls + "'" + (clickable ? " onclick='guess(" + i + ")'" : "") + ">" + esc(c.word) + "</div>";
+    const showKey = (isLeader || roomData.winner) && !c.revealed;
+    html += "<div id='card" + i + "' class='" + cls + "' style='--delay:" + (i % 7) * 0.2 + "s'" +
+      (clickable ? " onclick='guess(" + i + ")'" : "") + "><div class='inner'>" +
+      "<div class='face front" + (showKey ? " key " + c.color : "") + (c.word.length > 7 ? " long" : "") + "'>" + esc(c.word) + "</div>" +
+      "<div class='face back " + c.color + (c.word.length > 6 ? " long" : "") + "'>" + (c.color === "assassin" ? "☠ " : "") + esc(c.word) + "</div>" +
+      "</div></div>";
   });
   html += "</div></div>";
   boardSeen = true;
@@ -737,6 +811,12 @@ function renderGame() {
   html += "<div class='small'>Room code: " + roomCode + "</div>";
 
   document.getElementById("gameScreen").innerHTML = html;
+  applyTilt();
+  // Flip the newly picked cards with a 3D turn
+  if (toFlip.length) setTimeout(() => toFlip.forEach(i => {
+    const el = document.getElementById("card" + i);
+    if (el) el.classList.add("is-flipped");
+  }), 60);
 }
 
 function render() {
@@ -745,6 +825,7 @@ function render() {
   } else {
     seenRevealed = new Set();
     boardSeen = false;
+    shownGameId = null;
     renderLobby();
   }
 }
