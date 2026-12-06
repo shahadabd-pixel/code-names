@@ -144,10 +144,113 @@ function enterRoom(code) {
 }
 
 // ===== RENDER (filled in part 4) =====
-function render() {
+function teamLabel(t) {
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
+window.pickTeam = async function (team) {
+  await update(ref(db, "rooms/" + roomCode + "/players/" + myId), { team: team, role: "player" });
+};
+
+window.becomeLeader = async function () {
+  const me = roomData.players[myId];
+  if (!me || !me.team) { alert("Pick a team first."); return; }
+  const players = roomData.players;
+  for (const id in players) {
+    if (players[id].team === me.team && players[id].role === "leader" && id !== myId) {
+      alert("This team already has a leader.");
+      return;
+    }
+  }
+  await update(ref(db, "rooms/" + roomCode + "/players/" + myId), { role: "leader" });
+};
+
+window.stepDown = async function () {
+  await update(ref(db, "rooms/" + roomCode + "/players/" + myId), { role: "player" });
+};
+
+function renderLobby() {
   showScreen("lobbyScreen");
-  document.getElementById("lobbyScreen").innerHTML =
-    "<div class='info'>Room code: <b>" + roomCode + "</b></div>";
+  const players = roomData.players || {};
+  const me = players[myId] || { team: "", role: "player" };
+  let html = "<div class='info'>Room code: <b style='font-size:28px'>" + roomCode + "</b><br><span class='small'>Share this code with your friends</span></div>";
+  html += "<div class='info'>Pick your team:<br>";
+  TEAMS.forEach(t => {
+    html += "<button class='" + t + "' onclick=\"pickTeam('" + t + "')\">" + teamLabel(t) + "</button>";
+  });
+  html += "</div>";
+  if (me.team) {
+    if (me.role === "leader") {
+      html += "<button onclick='stepDown()'>Step down as leader</button>";
+    } else {
+      html += "<button onclick='becomeLeader()'>Become my team's leader</button>";
+    }
+  }
+  html += "<div class='info' style='text-align:left'><b>Players</b><br>";
+  TEAMS.forEach(t => {
+    html += "<div style='margin-top:8px'><b>" + teamLabel(t) + " team</b><br>";
+    let any = false;
+    for (const id in players) {
+      if (players[id].team === t) {
+        any = true;
+        html += "- " + players[id].name + (players[id].role === "leader" ? " (leader)" : "") + (id === myId ? " (you)" : "") + "<br>";
+      }
+    }
+    if (!any) html += "<span class='small'>no players yet</span><br>";
+    html += "</div>";
+  });
+  let noTeam = [];
+  for (const id in players) { if (!players[id].team) noTeam.push(players[id].name); }
+  if (noTeam.length) html += "<div style='margin-top:8px'><b>Waiting to pick a team</b><br>" + noTeam.join(", ") + "</div>";
+  html += "</div>";
+  if (roomData.host === myId) {
+    html += "<button onclick='startGame()'>Start Game</button>";
+  } else {
+    html += "<div class='small'>Waiting for the host to start the game...</div>";
+  }
+  document.getElementById("lobbyScreen").innerHTML = html;
+}
+
+window.startGame = async function () {
+  const players = roomData.players || {};
+  for (const t of TEAMS) {
+    let hasLeader = false, hasPlayer = false;
+    for (const id in players) {
+      if (players[id].team === t && players[id].role === "leader") hasLeader = true;
+      if (players[id].team === t && players[id].role !== "leader") hasPlayer = true;
+    }
+    if (!hasLeader || !hasPlayer) {
+      alert("Each team needs one leader and at least one player. Check the " + t + " team.");
+      return;
+    }
+  }
+  const words = shuffle(WORDS).slice(0, 25);
+  const colors = [];
+  TEAMS.forEach(t => { for (let i = 0; i < 6; i++) colors.push(t); });
+  colors.push("assassin");
+  const key = shuffle(colors);
+  const cards = words.map((w, i) => ({ word: w, color: key[i], revealed: false }));
+  await update(ref(db, "rooms/" + roomCode), {
+    phase: "game",
+    cards: cards,
+    turn: 0,
+    hint: "",
+    hintTeam: "",
+    eliminated: {}
+  });
+};
+
+function render() {
+  if (roomData.phase === "game") {
+    renderGame();
+  } else {
+    renderLobby();
+  }
+}
+
+function renderGame() {
+  showScreen("gameScreen");
+  document.getElementById("gameScreen").innerHTML = "<div class='info'>The game has started. The board comes in part 5.</div>";
 }
 
 </script>
