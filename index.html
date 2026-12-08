@@ -92,6 +92,27 @@
   .score.out { opacity: .3; text-decoration: line-through; filter: grayscale(.6); }
   .score.now { transform: translateY(-4px) scale(1.06); box-shadow: 0 0 0 3px #fff, 0 8px 22px rgba(255,255,255,.35); }
   .turn { font-size: 20px; font-weight: 800; }
+  /* Whose turn: a big banner in the team's color, a glowing board and screen edge */
+  .turnBanner { --tc: #7c5cff; --td: #4b2fc9; display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap;
+    margin: 12px auto; max-width: 760px; padding: 14px 18px; border-radius: 20px; background: var(--tc); color: var(--tt, #fff);
+    font-family: "Lilita One", "Rubik", sans-serif; font-size: clamp(30px, 5.5vw, 72px); line-height: 1; letter-spacing: 1px;
+    box-shadow: 0 8px 0 var(--td), 0 0 40px var(--tc); text-shadow: 0 3px 0 rgba(0,0,0,.25); animation: turnPulse 1.6s ease-in-out infinite; }
+  @keyframes turnPulse { 50% { box-shadow: 0 8px 0 var(--td), 0 0 80px var(--tc); } }
+  .turnBanner .timer { font-family: "Rubik", sans-serif; font-size: .55em; background: rgba(0,0,0,.3); box-shadow: none; color: #fff; margin: 0; }
+  .turnBanner .timer.low { background: #fff; color: var(--red); }
+  .board.turn-red { border-color: var(--red); box-shadow: 0 0 0 4px var(--red), 0 0 50px var(--red), 0 30px 60px rgba(0,0,0,.6); }
+  .board.turn-blue { border-color: var(--blue); box-shadow: 0 0 0 4px var(--blue), 0 0 50px var(--blue), 0 30px 60px rgba(0,0,0,.6); }
+  .board.turn-green { border-color: var(--green); box-shadow: 0 0 0 4px var(--green), 0 0 50px var(--green), 0 30px 60px rgba(0,0,0,.6); }
+  .board.turn-yellow { border-color: var(--yellow); box-shadow: 0 0 0 4px var(--yellow), 0 0 50px var(--yellow), 0 30px 60px rgba(0,0,0,.6); }
+  #edgeGlow { position: fixed; inset: 0; z-index: 2; pointer-events: none; transition: box-shadow .6s; }
+  .scores .score:not(.now) { opacity: .45; transform: scale(.94); }
+  /* Turn change announcement */
+  #turnFlash { position: fixed; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center; pointer-events: none;
+    background: color-mix(in srgb, var(--tc) 55%, rgba(0,0,0,.6)); animation: flashInOut 1.8s ease forwards; }
+  #turnFlash div { font-family: "Lilita One", "Rubik", sans-serif; font-size: clamp(40px, 11vw, 180px); color: var(--tt, #fff); text-align: center; padding: 0 12px; line-height: 1;
+    text-shadow: 0 6px 0 var(--td), 0 0 60px rgba(255,255,255,.5); animation: flashText 1.8s cubic-bezier(.3,1.6,.5,1) forwards; }
+  @keyframes flashInOut { 0% { opacity: 0; } 15% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
+  @keyframes flashText { 0% { transform: scale(.3); } 25% { transform: scale(1); } 100% { transform: scale(1.08); } }
   .turn .dot { display: inline-block; width: 14px; height: 14px; border-radius: 50%; margin-right: 6px; vertical-align: middle; box-shadow: 0 0 12px currentColor; }
   .timer { display: inline-block; min-width: 58px; padding: 3px 12px; margin-left: 8px; border-radius: 20px; font-weight: 800;
     background: linear-gradient(180deg, #8b6cff, #6243e8); box-shadow: 0 3px 0 #3c22a8; vertical-align: middle; }
@@ -840,6 +861,7 @@ window.backToLobby = async function () {
 let seenRevealed = new Set();
 let boardSeen = false;
 let shownGameId = null;
+let lastTurnKey = null;
 
 function renderGame() {
   showScreen("gameScreen");
@@ -887,9 +909,10 @@ function renderGame() {
   } else {
     const secs = Math.max(0, Math.ceil(((roomData.deadline || 0) - now()) / 1000));
     const timerHtml = roomData.hint ? " <span id='timer' class='timer" + (secs <= 5 ? " low" : "") + "'>" + secs + "s</span>" : "";
-    html += "<div class='info'><div class='turn'><span class='dot' style='background:var(--" + turnTeam + ");color:var(--" + turnTeam + ")'></span>" +
-      teamLabel(turnTeam) + " team's turn" + timerHtml + "</div>" +
-      "<span class='small'>" + (roomData.hint ? "Team: " + TEAM_SECONDS + "s to guess" : "Leader: write your hint — no time limit") + "</span><br>";
+    const tt = turnTeam === "yellow" ? "#3a2600" : "#fff";
+    html += "<div class='turnBanner' style='--tc:var(--" + turnTeam + ");--td:var(--" + turnTeam + "-d);--tt:" + tt + "'>" +
+      teamLabel(turnTeam).toUpperCase() + " TEAM'S TURN" + timerHtml + "</div>";
+    html += "<div class='info'><span class='small'>" + (roomData.hint ? "Team: " + TEAM_SECONDS + "s to guess" : "Leader: write your hint — no time limit") + "</span><br>";
     if (!roomData.hint) {
       if (isLeader && me.team === turnTeam) {
         html += "<input id='hintInput' placeholder='One-word hint' maxlength='20' style='width:60%'> " +
@@ -910,7 +933,7 @@ function renderGame() {
 
   // Board (3D flip cards)
   const toFlip = [];
-  html += "<div class='stage'><div class='board'>";
+  html += "<div class='stage'><div class='board" + (roomData.winner ? "" : " turn-" + turnTeam) + "'>";
   cards.forEach((c, i) => {
     let cls = "card";
     if (c.revealed) {
@@ -934,6 +957,22 @@ function renderGame() {
   html += "<div class='small'>Room code: " + roomCode + "</div>";
 
   document.getElementById("gameScreen").innerHTML = html;
+  let edge = document.getElementById("edgeGlow");
+  if (!edge) { edge = document.createElement("div"); edge.id = "edgeGlow"; document.body.appendChild(edge); }
+  edge.style.boxShadow = roomData.winner ? "none" : "inset 0 0 0 6px var(--" + turnTeam + "), inset 0 0 90px var(--" + turnTeam + ")";
+  const turnKey = roomData.gameId + "-" + roomData.turn + "-" + (roomData.winner || "");
+  if (lastTurnKey !== null && turnKey !== lastTurnKey && !roomData.winner) {
+    const old = document.getElementById("turnFlash"); if (old) old.remove();
+    const f = document.createElement("div");
+    f.id = "turnFlash";
+    f.style.setProperty("--tc", "var(--" + turnTeam + ")");
+    f.style.setProperty("--td", "var(--" + turnTeam + "-d)");
+    f.style.setProperty("--tt", turnTeam === "yellow" ? "#3a2600" : "#fff");
+    f.innerHTML = "<div>" + teamLabel(turnTeam).toUpperCase() + "<br>TEAM'S TURN</div>";
+    document.body.appendChild(f);
+    setTimeout(() => f.remove(), 1900);
+  }
+  lastTurnKey = turnKey;
   fitWords();
   // Flip the newly picked cards with a 3D turn
   if (toFlip.length) setTimeout(() => toFlip.forEach(i => {
@@ -974,6 +1013,8 @@ function render() {
     seenRevealed = new Set();
     boardSeen = false;
     shownGameId = null;
+    lastTurnKey = null;
+    const eg = document.getElementById("edgeGlow"); if (eg) eg.style.boxShadow = "none";
     showWinner();
     renderLobby();
   }
