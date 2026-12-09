@@ -4,261 +4,95 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Codenames 4 Teams</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
-  :root {
-    --red: #ff4757; --red-d: #b3202d;
-    --blue: #2e86ff; --blue-d: #1557b8;
-    --green: #1dd1a1; --green-d: #0e8c6a;
-    --yellow: #feca57; --yellow-d: #c68f1c;
-    --paper: #f7efd9; --paper-d: #c9b98f;
-    --glass: rgba(255,255,255,.08); --glass-b: rgba(255,255,255,.18);
-  }
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; min-height: 100%; }
-  body { font-family: "Rubik", Arial, sans-serif; color: #fff; text-align: center; overflow-x: hidden;
-    background: #0b0820; }
- 
-  /* ===== ANIMATED BACKGROUND ===== */
-  #bg { position: fixed; inset: 0; z-index: 0; overflow: hidden; perspective: 800px;
-    background: radial-gradient(circle at 20% 10%, #3b1d7a 0%, transparent 45%),
-                radial-gradient(circle at 85% 30%, #0f4c81 0%, transparent 45%),
-                radial-gradient(circle at 50% 100%, #5b0f4c 0%, transparent 50%), #0b0820; }
-  .orb { position: absolute; border-radius: 50%; filter: blur(60px); opacity: .55; animation: drift 18s ease-in-out infinite alternate; }
-  .orb.o1 { width: 340px; height: 340px; background: var(--red); left: -80px; top: 10%; }
-  .orb.o2 { width: 300px; height: 300px; background: var(--blue); right: -60px; top: 40%; animation-duration: 22s; }
-  .orb.o3 { width: 260px; height: 260px; background: var(--green); left: 30%; bottom: -80px; animation-duration: 26s; }
-  .orb.o4 { width: 220px; height: 220px; background: var(--yellow); right: 20%; top: -60px; animation-duration: 20s; opacity: .35; }
-  @keyframes drift { to { transform: translate(80px, -60px) scale(1.2); } }
-  .floater { position: absolute; width: 54px; height: 72px; border-radius: 9px; opacity: .55;
-    transform-style: preserve-3d; animation: floatUp linear infinite;
-    box-shadow: 0 0 18px rgba(255,255,255,.25), inset 0 0 0 2px rgba(255,255,255,.35); }
-  @keyframes floatUp {
-    from { transform: translate3d(0, 110vh, -200px) rotateX(0) rotateY(0) rotateZ(0); }
-    to   { transform: translate3d(var(--dx), -20vh, 150px) rotateX(360deg) rotateY(540deg) rotateZ(180deg); }
-  }
-  .star { position: absolute; width: 2px; height: 2px; background: #fff; border-radius: 50%; animation: twinkle 3s ease-in-out infinite alternate; }
-  @keyframes twinkle { from { opacity: .1; } to { opacity: .9; } }
- 
-  #app { position: relative; z-index: 1; }
- 
-  /* ===== TITLE ===== */
-  h1 { font-family: "Lilita One", "Rubik", sans-serif; font-weight: 400; margin: 22px 0 4px; font-size: 44px; letter-spacing: 1px; line-height: 1;
-    background: linear-gradient(90deg, var(--red), var(--yellow), var(--green), var(--blue), var(--red)); background-size: 300% 100%;
-    -webkit-background-clip: text; background-clip: text; color: transparent; animation: shine 6s linear infinite;
-    filter: drop-shadow(0 4px 0 rgba(0,0,0,.55)) drop-shadow(0 10px 18px rgba(0,0,0,.5)); }
-  @keyframes shine { to { background-position: 300% 0; } }
-  .subtitle { font-size: 13px; letter-spacing: 6px; color: rgba(255,255,255,.6); margin-bottom: 8px; font-weight: 600; }
- 
-  .screen { display: none; padding: 12px 14px 40px; max-width: 560px; margin: 0 auto; }
-  .screen.active { display: block; animation: screenIn .5s ease; }
-  @keyframes screenIn { from { opacity: 0; transform: translateY(20px) scale(.97); } }
- 
-  /* ===== GLASS PANELS ===== */
-  .info { background: var(--glass); border: 1px solid var(--glass-b); border-radius: 18px; padding: 14px; margin: 12px 0;
-    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
-    box-shadow: 0 10px 30px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.15); }
-  .small { font-size: 14px; color: rgba(255,255,255,.7); }
- 
-  input, select { font-family: inherit; padding: 13px 16px; font-size: 17px; border-radius: 14px; border: 1px solid var(--glass-b);
-    background: rgba(0,0,0,.35); color: #fff; width: 85%; max-width: 320px; margin: 6px 0; outline: none;
-    box-shadow: inset 0 3px 8px rgba(0,0,0,.4); transition: border-color .2s, box-shadow .2s; }
-  input::placeholder { color: rgba(255,255,255,.45); }
-  input:focus { border-color: #a78bfa; box-shadow: inset 0 3px 8px rgba(0,0,0,.4), 0 0 0 3px rgba(167,139,250,.35); }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Arial, sans-serif; color: #fff; text-align: center; min-height: 100vh;
+    background: radial-gradient(ellipse at top, #3a3a5a 0%, #1b1b1f 60%, #0e0e12 100%); background-attachment: fixed; }
+  h1 { margin: 16px 0 8px; font-size: 34px; letter-spacing: 2px; color: #fff;
+    text-shadow: 0 1px 0 #ccc, 0 2px 0 #bbb, 0 3px 0 #999, 0 4px 0 #777, 0 5px 0 #555, 0 8px 12px rgba(0,0,0,.6); }
+  .screen { display: none; padding: 12px; max-width: 700px; margin: 0 auto; }
+  .screen.active { display: block; }
+  input, select { padding: 12px; font-size: 18px; border-radius: 8px; border: none; width: 80%; max-width: 320px; margin: 6px 0; }
   select { width: auto; }
- 
-  /* ===== 3D BUTTONS ===== */
-  button { --c: #7c5cff; --d: #4b2fc9; font-family: inherit; font-weight: 800; letter-spacing: .5px;
-    padding: 13px 22px; font-size: 17px; border-radius: 14px; border: none; margin: 8px 5px; cursor: pointer; color: #fff;
-    background: linear-gradient(180deg, color-mix(in srgb, var(--c) 80%, #fff) 0%, var(--c) 100%);
-    box-shadow: 0 6px 0 var(--d), 0 12px 20px rgba(0,0,0,.45); text-shadow: 0 1px 2px rgba(0,0,0,.35);
-    transform: translateY(0); transition: transform .08s, box-shadow .08s, filter .2s; }
-  button:hover { filter: brightness(1.1); }
-  button:active { transform: translateY(5px); box-shadow: 0 1px 0 var(--d), 0 4px 8px rgba(0,0,0,.45); }
-  button.red { --c: var(--red); --d: var(--red-d); } button.blue { --c: var(--blue); --d: var(--blue-d); }
-  button.green { --c: var(--green); --d: var(--green-d); } button.yellow { --c: var(--yellow); --d: var(--yellow-d); color: #3a2600; text-shadow: none; }
-  button.gray { --c: #6b7280; --d: #374151; }
-  button.big { width: 85%; max-width: 320px; font-size: 19px; }
-  button.picked { outline: 3px solid #fff; outline-offset: 3px; }
- 
-  /* ===== SCORES + TIMER ===== */
-  .scores { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 10px; }
-  .score { border-radius: 12px; padding: 8px 2px; font-weight: 800; font-size: 13px; line-height: 1.2;
-    box-shadow: 0 4px 0 rgba(0,0,0,.35); transition: transform .3s; }
-  .score b { display: block; font-size: 22px; }
-  .score.red { background: var(--red); } .score.blue { background: var(--blue); }
-  .score.green { background: var(--green); } .score.yellow { background: var(--yellow); color: #3a2600; }
-  .score.out { opacity: .3; text-decoration: line-through; filter: grayscale(.6); }
-  .score.now { transform: translateY(-4px) scale(1.06); box-shadow: 0 0 0 3px #fff, 0 8px 22px rgba(255,255,255,.35); }
-  .turn { font-size: 20px; font-weight: 800; }
-  /* Whose turn: a big banner in the team's color, a glowing board and screen edge */
-  .turnBanner { --tc: #7c5cff; --td: #4b2fc9; display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap;
-    margin: 12px auto; max-width: 760px; padding: 14px 18px; border-radius: 20px; background: var(--tc); color: var(--tt, #fff);
-    font-family: "Lilita One", "Rubik", sans-serif; font-size: clamp(30px, 5.5vw, 72px); line-height: 1; letter-spacing: 1px;
-    box-shadow: 0 8px 0 var(--td), 0 0 40px var(--tc); text-shadow: 0 3px 0 rgba(0,0,0,.25); animation: turnPulse 1.6s ease-in-out infinite; }
-  @keyframes turnPulse { 50% { box-shadow: 0 8px 0 var(--td), 0 0 80px var(--tc); } }
-  .turnBanner .timer { font-family: "Rubik", sans-serif; font-size: .55em; background: rgba(0,0,0,.3); box-shadow: none; color: #fff; margin: 0; }
-  .turnBanner .timer.low { background: #fff; color: var(--red); }
-  .board.turn-red { border-color: var(--red); box-shadow: 0 0 0 4px var(--red), 0 0 50px var(--red), 0 30px 60px rgba(0,0,0,.6); }
-  .board.turn-blue { border-color: var(--blue); box-shadow: 0 0 0 4px var(--blue), 0 0 50px var(--blue), 0 30px 60px rgba(0,0,0,.6); }
-  .board.turn-green { border-color: var(--green); box-shadow: 0 0 0 4px var(--green), 0 0 50px var(--green), 0 30px 60px rgba(0,0,0,.6); }
-  .board.turn-yellow { border-color: var(--yellow); box-shadow: 0 0 0 4px var(--yellow), 0 0 50px var(--yellow), 0 30px 60px rgba(0,0,0,.6); }
-  #edgeGlow { position: fixed; inset: 0; z-index: 2; pointer-events: none; transition: box-shadow .6s; }
-  .scores .score:not(.now) { opacity: .45; transform: scale(.94); }
-  /* Turn change announcement */
-  #turnFlash { position: fixed; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center; pointer-events: none;
-    background: color-mix(in srgb, var(--tc) 55%, rgba(0,0,0,.6)); animation: flashInOut 1.8s ease forwards; }
-  #turnFlash div { font-family: "Lilita One", "Rubik", sans-serif; font-size: clamp(40px, 11vw, 180px); color: var(--tt, #fff); text-align: center; padding: 0 12px; line-height: 1;
-    text-shadow: 0 6px 0 var(--td), 0 0 60px rgba(255,255,255,.5); animation: flashText 1.8s cubic-bezier(.3,1.6,.5,1) forwards; }
-  @keyframes flashInOut { 0% { opacity: 0; } 15% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
-  @keyframes flashText { 0% { transform: scale(.3); } 25% { transform: scale(1); } 100% { transform: scale(1.08); } }
-  .turn .dot { display: inline-block; width: 14px; height: 14px; border-radius: 50%; margin-right: 6px; vertical-align: middle; box-shadow: 0 0 12px currentColor; }
-  .timer { display: inline-block; min-width: 58px; padding: 3px 12px; margin-left: 8px; border-radius: 20px; font-weight: 800;
-    background: linear-gradient(180deg, #8b6cff, #6243e8); box-shadow: 0 3px 0 #3c22a8; vertical-align: middle; }
-  .timer.low { background: linear-gradient(180deg, #ff6b7a, var(--red)); box-shadow: 0 3px 0 var(--red-d); animation: pulse .5s infinite alternate; }
-  @keyframes pulse { to { transform: scale(1.18); } }
-  .hint { font-family: "Lilita One", "Rubik", sans-serif; font-size: clamp(48px, 10vw, 130px); line-height: 1; letter-spacing: 1px;
-    margin: 10px 0 6px; padding: 14px 10px; border-radius: 18px; white-space: nowrap; overflow: hidden;
-    background: color-mix(in srgb, var(--tc, #7c5cff) 35%, rgba(0,0,0,.35)); border: 2px solid var(--tc, #7c5cff);
-    text-shadow: 0 4px 0 rgba(0,0,0,.45), 0 0 26px rgba(255,255,255,.35); animation: hintIn .6s cubic-bezier(.3,1.6,.5,1); }
-  .hint .num { display: inline-block; margin-left: .3em; padding: 0 .3em; border-radius: 12px; background: rgba(255,255,255,.18); }
-  @keyframes hintIn { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
- 
-  /* ===== 3D BOARD + FLIP CARDS ===== */
-  .stage { perspective: 1400px; margin: 18px 0 26px; padding: 0 2vw; }
-  #gameScreen { max-width: 1400px; }
-  #gameScreen > .info, #gameScreen > .small, #gameScreen > div:first-child { max-width: 760px; margin-left: auto; margin-right: auto; }
-  .board { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(8px, 1.2vw, 18px); padding: clamp(12px, 1.6vw, 24px); border-radius: 20px;
-    transform: none; transform-style: preserve-3d; transition: transform .3s ease-out;
-    background: linear-gradient(160deg, rgba(255,255,255,.14), rgba(255,255,255,.03));
-    border: 1px solid var(--glass-b); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-    box-shadow: 0 18px 0 rgba(0,0,0,.35), 0 30px 60px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.25); }
-  .card { position: relative; height: clamp(66px, min(10vw, 14vh), 170px); min-width: 0; perspective: 600px; transform-style: preserve-3d; cursor: default; user-select: none; }
-  .card .inner { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .7s cubic-bezier(.3,1.4,.5,1); }
-  .card.is-flipped .inner { transform: rotateY(180deg); }
-  .face { position: absolute; inset: 0; border-radius: clamp(10px, 1vw, 16px); display: flex; align-items: center; justify-content: center;
-    backface-visibility: hidden; -webkit-backface-visibility: hidden; padding: 2px;
-    font-weight: 800; font-size: clamp(12px, 2.3vw, 36px); letter-spacing: .3px; overflow-wrap: normal; white-space: nowrap; overflow: hidden; flex-direction: column; line-height: 1.1; }
-  .face.front { --c: var(--paper); --d: var(--paper-d); background: linear-gradient(160deg, #fffaf0 0%, var(--c) 60%); color: #2d2416;
-    box-shadow: 0 5px 0 var(--d), 0 9px 14px rgba(0,0,0,.45), inset 0 0 0 2px rgba(255,255,255,.6); }
-  .face.back { transform: rotateY(180deg); color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.5);
-    background: linear-gradient(160deg, color-mix(in srgb, var(--c) 70%, #fff) 0%, var(--c) 70%);
-    box-shadow: 0 5px 0 var(--d), 0 9px 14px rgba(0,0,0,.45), inset 0 0 0 2px rgba(255,255,255,.3); }
-  .back.red { --c: var(--red); --d: var(--red-d); } .back.blue { --c: var(--blue); --d: var(--blue-d); }
-  .back.green { --c: var(--green); --d: var(--green-d); } .back.yellow { --c: var(--yellow); --d: var(--yellow-d); color: #3a2600; text-shadow: none; }
-  .back.neutral { --c: #9aa5b1; --d: #5f6b77; } .back.assassin { --c: #111; --d: #000; box-shadow: 0 5px 0 #000, 0 0 18px rgba(255,0,60,.7), inset 0 0 0 2px #ff2e55; }
-  /* Leader sees the key: each card fully painted in its team's color */
-  .front.key { color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.5);
-    background: linear-gradient(160deg, color-mix(in srgb, var(--k) 70%, #fff) 0%, var(--k) 70%);
-    box-shadow: 0 5px 0 var(--kd), 0 9px 14px rgba(0,0,0,.45), inset 0 0 0 2px rgba(255,255,255,.3); }
-  .front.key.red { --k: var(--red); --kd: var(--red-d); } .front.key.blue { --k: var(--blue); --kd: var(--blue-d); }
-  .front.key.green { --k: var(--green); --kd: var(--green-d); }
-  .front.key.yellow { --k: var(--yellow); --kd: var(--yellow-d); color: #3a2600; text-shadow: none; }
-  .front.key.neutral { --k: #9aa5b1; --kd: #5f6b77; }
-  .front.key.assassin { --k: #111; --kd: #000; background: #111; box-shadow: 0 5px 0 #000, 0 0 18px rgba(255,0,60,.7), inset 0 0 0 2px #ff2e55; }
-  /* Already picked cards (leader view): faded and crossed out */
-  .card.done .back { opacity: .4; text-decoration: line-through; }
-  .face.xlong { font-size: clamp(8.5px, 1.75vw, 27px); letter-spacing: 0; }
-  .face.long { font-size: clamp(10px, 1.95vw, 30px); letter-spacing: 0; }
-  .card.clickable { cursor: pointer; }
-  .card.clickable:hover .inner { transform: translateY(-4px); }
-  .card.clickable:active .inner { transform: translateY(3px); }
- 
-  /* ===== WIN ===== */
-  .winner { font-family: "Lilita One", "Rubik", sans-serif; font-size: 40px; padding: 22px 10px; animation: pop .9s cubic-bezier(.3,1.6,.5,1);
-    text-shadow: 0 4px 0 rgba(0,0,0,.4), 0 0 30px rgba(255,255,255,.5); }
-  @keyframes pop { 0% { transform: scale(.2) rotateX(90deg); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
-  .confetti { position: fixed; top: -20px; width: 10px; height: 16px; z-index: 5; pointer-events: none; animation: fall linear forwards; }
-  @keyframes fall { to { transform: translate3d(var(--dx), 110vh, 0) rotate3d(1,1,0,900deg); } }
- 
-  /* ===== BIG WINNER SCREEN ===== */
-  #winOverlay { position: fixed; inset: 0; z-index: 7; display: flex; flex-direction: column; align-items: center; justify-content: center;
-    background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--wc) 55%, transparent) 0%, rgba(8,5,25,.92) 65%); overflow: hidden;
-    padding: 20px; animation: fadeIn .4s ease; }
-  @keyframes fadeIn { from { opacity: 0; } }
-  #winOverlay .rays { position: absolute; width: 220vmax; height: 220vmax; left: 50%; top: 45%; transform: translate(-50%,-50%);
-    background: repeating-conic-gradient(color-mix(in srgb, var(--wc) 30%, transparent) 0 10deg, transparent 10deg 20deg);
-    animation: spin 18s linear infinite; opacity: .55; pointer-events: none; }
-  @keyframes spin { to { transform: translate(-50%,-50%) rotate(360deg); } }
-  #winOverlay .trophy { position: relative; font-size: clamp(90px, 18vw, 220px); line-height: 1; animation: bounce 1.2s ease-in-out infinite; filter: drop-shadow(0 12px 30px rgba(0,0,0,.6)); }
-  @keyframes bounce { 50% { transform: translateY(-18px) scale(1.06) rotate(-4deg); } }
-  #winOverlay .winword { position: relative; font-family: "Lilita One", "Rubik", sans-serif; font-size: clamp(64px, 16vw, 230px); line-height: .95; letter-spacing: 3px;
-    color: #fff; text-shadow: 0 6px 0 var(--wd), 0 12px 0 rgba(0,0,0,.35), 0 0 60px var(--wc); animation: winPop 1s cubic-bezier(.3,1.7,.5,1), glow 1.4s ease-in-out infinite alternate; }
-  @keyframes winPop { 0% { transform: scale(.1) rotate(-12deg); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
-  @keyframes glow { to { text-shadow: 0 6px 0 var(--wd), 0 12px 0 rgba(0,0,0,.35), 0 0 120px var(--wc), 0 0 40px #fff; } }
-  #winOverlay .team { position: relative; margin-top: 10px; font-family: "Lilita One", "Rubik", sans-serif; font-size: clamp(30px, 6vw, 90px);
-    background: var(--wc); color: var(--wt); padding: 6px 30px; border-radius: 22px; box-shadow: 0 8px 0 var(--wd), 0 16px 40px rgba(0,0,0,.5); }
-  #winOverlay .btns { position: relative; margin-top: 26px; }
-  #winOverlay .btns button { white-space: nowrap; width: auto; max-width: none; font-size: clamp(18px, 2.4vw, 30px); padding: 14px 34px; }
-  .spark { position: fixed; width: 8px; height: 8px; border-radius: 50%; z-index: 8; pointer-events: none; animation: sparkFly 1.1s ease-out forwards; }
-  @keyframes sparkFly { to { transform: translate(var(--sx), var(--sy)) scale(.2); opacity: 0; } }
- 
-  /* Volume control */
-  #volBox { position: fixed; right: calc(14px + env(safe-area-inset-right, 0px)); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); z-index: 8; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
-  #volBtn { width: 56px; height: 56px; padding: 0; margin: 0; border-radius: 50%; font-size: 26px; }
-  #volPanel { background: rgba(20,14,50,.85); border: 1px solid var(--glass-b); border-radius: 16px; padding: 12px 14px; width: 230px;
-    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 10px 30px rgba(0,0,0,.5); }
-  #volPanel input[type=range] { width: 100%; margin: 8px 0; padding: 0; box-shadow: none; accent-color: #7c5cff; height: 28px; background: transparent; border: 0; }
-  #volPanel .row { display: flex; justify-content: space-between; align-items: center; font-weight: 800; }
-  #volPanel button { font-size: 14px; padding: 8px 12px; margin: 4px 2px; }
- 
-  /* Lobby team list */
-  .teams { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; text-align: left; }
-  .team-box { border-radius: 14px; padding: 10px; background: rgba(0,0,0,.25); border-left: 5px solid var(--c); font-size: 14px; }
-  .team-box b { color: var(--c); }
-  .team-box.red { --c: var(--red); } .team-box.blue { --c: var(--blue); } .team-box.green { --c: var(--green); } .team-box.yellow { --c: var(--yellow); }
-  .code { font-family: "Lilita One", "Rubik", sans-serif; font-size: 40px; letter-spacing: 6px; text-shadow: 0 3px 0 rgba(0,0,0,.4); }
-  @media (max-width: 380px) { .face { font-size: 10px; } .face.long { font-size: 9px; } .face.xlong { font-size: 7.5px; } .card { height: 56px; } h1 { font-size: 36px; } }
-  @media (prefers-reduced-motion: reduce) { .floater, .orb, h1, .card.clickable .inner { animation: none !important; } }
+  button { padding: 12px 20px; font-size: 18px; border-radius: 8px; border: none; margin: 6px; cursor: pointer; background: #4a6cf7; color: #fff; }
+  button.red { background: #d63031; } button.blue { background: #0984e3; }
+  button.green { background: #00b894; } button.yellow { background: #fdcb6e; color: #222; }
+  button.gray { background: #636e72; }
+  .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 12px 0; }
+  .card { padding: 14px 2px; font-size: 13px; font-weight: bold; border-radius: 8px; background: #e8e1cf; color: #222; min-height: 56px; display: flex; align-items: center; justify-content: center; word-break: break-word; user-select: none; }
+  .card.clickable { cursor: pointer; box-shadow: 0 0 0 2px #fff inset; }
+  .card.red { background: #d63031; color: #fff; } .card.blue { background: #0984e3; color: #fff; }
+  .card.green { background: #00b894; color: #fff; } .card.yellow { background: #fdcb6e; color: #222; }
+  .card.neutral { background: #b2bec3; color: #222; } .card.assassin { background: #000; color: #fff; border: 2px solid #fff; }
+  .card.revealed { text-decoration: line-through; }
+  .card.leader-done { opacity: 0.35; }
+  .info { background: #2d2d34; border-radius: 8px; padding: 10px; margin: 8px 0; }
+  .small { font-size: 14px; color: #bbb; }
+  .scores { display: flex; justify-content: space-around; flex-wrap: wrap; gap: 6px; }
+  .score { padding: 6px 10px; border-radius: 8px; font-weight: bold; }
+  .score.red { background: #d63031; } .score.blue { background: #0984e3; }
+  .score.green { background: #00b894; } .score.yellow { background: #fdcb6e; color: #222; }
+  .score.out { opacity: 0.35; text-decoration: line-through; }
+  .score.now { outline: 3px solid #fff; }
+  .hint { font-size: 26px; font-weight: bold; }
+  .winner { font-size: 28px; font-weight: bold; padding: 16px; }
+
+  /* ===== 3D LOOK ===== */
+  input, select { box-shadow: inset 0 3px 6px rgba(0,0,0,.35); }
+  button { --edge: #2b44a8; box-shadow: 0 6px 0 var(--edge), 0 10px 14px rgba(0,0,0,.45);
+    transform: translateY(0); transition: transform .08s, box-shadow .08s; font-weight: bold; }
+  button:active { transform: translateY(5px); box-shadow: 0 1px 0 var(--edge), 0 3px 6px rgba(0,0,0,.45); }
+  button.red { --edge: #8e1c1c; } button.blue { --edge: #05568f; }
+  button.green { --edge: #00745c; } button.yellow { --edge: #b98a2c; } button.gray { --edge: #3b4245; }
+  .info { box-shadow: 0 6px 0 #18181d, 0 12px 20px rgba(0,0,0,.5); border-top: 1px solid #44444d; margin: 12px 0 16px; }
+  .score { box-shadow: 0 4px 0 rgba(0,0,0,.35); }
+
+  .grid { perspective: 900px; }
+  .board { margin-bottom: 30px; transform: rotateX(14deg); transform-style: preserve-3d; padding: 10px; border-radius: 14px;
+    background: linear-gradient(#3a3a44, #25252c); box-shadow: 0 14px 0 #121216, 0 24px 40px rgba(0,0,0,.6); }
+  .card { --edge: #a89f86; box-shadow: 0 6px 0 var(--edge), 0 9px 12px rgba(0,0,0,.45);
+    background-image: linear-gradient(160deg, rgba(255,255,255,.35), rgba(255,255,255,0) 55%);
+    transition: transform .15s, box-shadow .15s; transform: translateZ(0); margin-bottom: 6px; }
+  .card.red { --edge: #8e1c1c; } .card.blue { --edge: #05568f; }
+  .card.green { --edge: #00745c; } .card.yellow { --edge: #b98a2c; }
+  .card.neutral { --edge: #6c7a80; } .card.assassin { --edge: #444; }
+  .card.clickable:hover { transform: translateY(-4px) translateZ(10px); box-shadow: 0 10px 0 var(--edge), 0 16px 18px rgba(0,0,0,.5); }
+  .card.clickable:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--edge), 0 3px 6px rgba(0,0,0,.45); }
+  .card.revealed { transform: translateY(4px); box-shadow: 0 2px 0 var(--edge), 0 3px 5px rgba(0,0,0,.4); }
+  .card.flip { animation: flip .6s ease; }
+  @keyframes flip {
+    0% { transform: rotateY(0) translateY(0); background-color: #e8e1cf; color: transparent; }
+    50% { transform: rotateY(90deg) translateY(-10px); }
+    100% { transform: rotateY(0) translateY(4px); }
+  }
+  .winner { animation: pop .8s ease; }
+  @keyframes pop { 0% { transform: scale(.3) rotateX(80deg); } 70% { transform: scale(1.1); } 100% { transform: scale(1); } }
 </style>
 </head>
 <body>
- 
-<div id="bg">
-  <div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div><div class="orb o4"></div>
-</div>
- 
-<div id="app">
-<h1>CODENAMES</h1>
-<div class="subtitle">4 TEAMS</div>
- 
+
+<h1>Codenames 4 Teams</h1>
+
 <!-- Screen 1: Home -->
 <div id="homeScreen" class="screen active">
-  <div class="info">
-    <div class="small" style="margin-bottom:8px">Enter your name, then create a room or join one with a code.</div>
-    <input id="nameInput" placeholder="Your name" maxlength="16"><br>
-    <button class="big" onclick="createRoom()">Create Room</button>
-  </div>
-  <div class="info">
-    <input id="codeInput" placeholder="Room code" maxlength="5" style="text-transform:uppercase;letter-spacing:4px;text-align:center"><br>
-    <button class="big green" onclick="joinRoom()">Join Room</button>
-    <div id="homeError" class="small"></div>
-  </div>
+  <div class="info">Enter your name, then create a new room or join one with a room code.</div>
+  <input id="nameInput" placeholder="Your name" maxlength="16"><br>
+  <button onclick="createRoom()">Create Room</button><br>
+  <input id="codeInput" placeholder="Room code" maxlength="5"><br>
+  <button onclick="joinRoom()">Join Room</button>
+  <div id="homeError" class="small"></div>
 </div>
- 
+
 <!-- Screen 2: Lobby -->
 <div id="lobbyScreen" class="screen"></div>
- 
+
 <!-- Screen 3: Game -->
 <div id="gameScreen" class="screen"></div>
-</div>
- 
-<!-- Volume control -->
-<div id="volBox">
-  <div id="volPanel" hidden>
-    <div class="row"><span>Sound volume</span><span id="volPct">55%</span></div>
-    <input id="volSlider" type="range" min="0" max="4" step="0.1" value="2.2" oninput="onVolSlide(this.value)" aria-label="Sound volume">
-    <button class="gray" onclick="toggleMute()">Mute / unmute</button>
-    <button class="green" onclick="onVolTest()">Test sound</button>
-  </div>
-  <button id="volBtn" onclick="toggleVolPanel()" aria-label="Sound volume"><span id="volIcon">🔊</span></button>
-</div>
- 
+
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import { getDatabase, ref, set, get, update, onValue } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
- 
+
 const firebaseConfig = {
   apiKey: "AIzaSyBSjVjy6hBt6y2dzU69sZedB6fKqFEM0fc",
   authDomain: "shahad-1996.firebaseapp.com",
@@ -270,207 +104,13 @@ const firebaseConfig = {
 };
 const app = initializeApp(firebaseConfig);
 const db = getDatabase(app);
- 
-// ===== TIMERS =====
-const TEAM_SECONDS = 35;     // time for the team to pick cards (starts after the leader's hint; the leader has no time limit)
-let serverOffset = 0;
-onValue(ref(db, ".info/serverTimeOffset"), s => { serverOffset = s.val() || 0; });
-function now() { return Date.now() + serverOffset; }
- 
-// ===== SOUNDS (made in the browser, no files needed) =====
-let audioCtx = null;
-let VOLUME = 2.2;         // master volume: loud, for big screens and events (0 = mute, 4 = max)
-try { const v = parseFloat(localStorage.getItem("cn_volume")); if (!isNaN(v)) VOLUME = v; } catch (e) {}
-let masterOut = null, soundIn = null;
-function unlockAudio() {
-  try {
-    if (!audioCtx) {
-      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      // Loud output for events: a compressor keeps it loud without crackling
-      const comp = audioCtx.createDynamicsCompressor();
-      comp.threshold.value = -18; comp.knee.value = 6; comp.ratio.value = 8;
-      comp.attack.value = 0.003; comp.release.value = 0.2;
-      masterOut = audioCtx.createGain();
-      masterOut.gain.value = VOLUME;
-      comp.connect(masterOut); masterOut.connect(audioCtx.destination);
-      soundIn = comp;
-    }
-    if (audioCtx.state === "suspended") audioCtx.resume();
-  } catch (e) {}
-}
-document.addEventListener("pointerdown", unlockAudio);
-document.addEventListener("keydown", unlockAudio);
- 
-function tone(freq, start, dur, type, vol) {
-  if (!audioCtx) return;
-  const t0 = audioCtx.currentTime + start;
-  const o = audioCtx.createOscillator();
-  const g = audioCtx.createGain();
-  o.type = type || "sine";
-  o.frequency.setValueAtTime(freq, t0);
-  g.gain.setValueAtTime(0.0001, t0);
-  g.gain.exponentialRampToValueAtTime(Math.min(1, (vol || 0.3) * 2), t0 + 0.02);
-  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  o.connect(g); g.connect(soundIn || audioCtx.destination);
-  o.start(t0); o.stop(t0 + dur + 0.05);
-}
- 
-function playSound(name) {
-  if (!audioCtx) return;
-  if (name === "correct") {
-    tone(660, 0, 0.15, "triangle"); tone(880, 0.12, 0.25, "triangle");
-  } else if (name === "wrong") {
-    tone(220, 0, 0.35, "sawtooth", 0.2); tone(160, 0.2, 0.4, "sawtooth", 0.2);
-  } else if (name === "assassin") {
-    tone(400, 0, 0.3, "square", 0.2); tone(250, 0.25, 0.3, "square", 0.2); tone(120, 0.5, 0.7, "square", 0.2);
-  } else if (name === "win") {
-    [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.15, 0.3, "triangle"));
-    tone(1047, 0.65, 0.8, "triangle", 0.35); tone(784, 0.65, 0.8, "sine", 0.2);
-  } else if (name === "timeout") {
-    tone(300, 0, 0.2, "square", 0.2); tone(300, 0.3, 0.4, "square", 0.2);
-  } else if (name === "hint") {
-    tone(520, 0, 0.12, "sine"); tone(780, 0.1, 0.18, "sine");
-  } else if (name === "tick") {
-    tone(1000, 0, 0.05, "square", 0.08);
-  }
-}
-let lastSoundId = null;
- 
-// ===== VOLUME CONTROL (button at the bottom right) =====
-function setVolume(v) {
-  VOLUME = v;
-  if (masterOut) masterOut.gain.value = v;
-  try { localStorage.setItem("cn_volume", String(v)); } catch (e) {}
-  const icon = document.getElementById("volIcon");
-  if (icon) icon.textContent = v === 0 ? "🔇" : v < 1.5 ? "🔉" : "🔊";
-  const pct = document.getElementById("volPct");
-  if (pct) pct.textContent = Math.round(v / 4 * 100) + "%";
-  const sl = document.getElementById("volSlider");
-  if (sl && parseFloat(sl.value) !== v) sl.value = v;
-}
-window.toggleVolPanel = function () {
-  unlockAudio();
-  const p = document.getElementById("volPanel");
-  p.hidden = !p.hidden;
-};
-window.onVolSlide = function (v) { unlockAudio(); setVolume(parseFloat(v)); };
-window.onVolTest = function () { unlockAudio(); playSound("correct"); };
-setTimeout(() => setVolume(VOLUME), 0);
-window.toggleMute = function () {
-  unlockAudio();
-  if (VOLUME > 0) { window.__lastVol = VOLUME; setVolume(0); } else { setVolume(window.__lastVol || 2.2); }
-};
- 
-// ===== BACKGROUND: floating 3D cards and stars =====
-(function buildBackground() {
-  const bg = document.getElementById("bg");
-  const colors = ["#ff4757", "#2e86ff", "#1dd1a1", "#feca57", "#f7efd9"];
-  for (let i = 0; i < 40; i++) {
-    const s = document.createElement("div");
-    s.className = "star";
-    s.style.left = Math.random() * 100 + "%";
-    s.style.top = Math.random() * 100 + "%";
-    s.style.animationDelay = (Math.random() * 3) + "s";
-    bg.appendChild(s);
-  }
-  for (let i = 0; i < 14; i++) {
-    const f = document.createElement("div");
-    f.className = "floater";
-    const c = colors[i % colors.length];
-    f.style.background = "linear-gradient(160deg, #ffffff88, " + c + ")";
-    f.style.left = (Math.random() * 100) + "%";
-    f.style.setProperty("--dx", (Math.random() * 200 - 100) + "px");
-    const dur = 14 + Math.random() * 16;
-    f.style.animationDuration = dur + "s";
-    f.style.animationDelay = (-Math.random() * dur) + "s";
-    const sc = 0.5 + Math.random() * 0.8;
-    f.style.width = (54 * sc) + "px";
-    f.style.height = (72 * sc) + "px";
-    bg.appendChild(f);
-  }
-})();
- 
-// Board follows the finger / mouse / phone tilt a little
-let tiltX = 0, tiltY = 0;
-function applyTilt() {}  // board stays still
-document.addEventListener("pointermove", e => {
-  tiltX = (e.clientX / window.innerWidth) * 2 - 1;
-  tiltY = (e.clientY / window.innerHeight) * 2 - 1;
-  applyTilt();
-});
-window.addEventListener("deviceorientation", e => {
-  if (e.gamma == null) return;
-  tiltX = Math.max(-1, Math.min(1, e.gamma / 30));
-  tiltY = Math.max(-1, Math.min(1, (e.beta - 45) / 30));
-  applyTilt();
-});
- 
-function fireworks(times) {
-  const colors = ["#ff4757", "#2e86ff", "#1dd1a1", "#feca57", "#ffffff", "#a78bfa", "#ff9ff3"];
-  for (let k = 0; k < times; k++) {
-    setTimeout(() => {
-      const x = 10 + Math.random() * 80, y = 10 + Math.random() * 50;
-      const col = colors[Math.floor(Math.random() * colors.length)];
-      for (let i = 0; i < 36; i++) {
-        const sp = document.createElement("div");
-        sp.className = "spark";
-        const a = (i / 36) * Math.PI * 2, r = 90 + Math.random() * 90;
-        sp.style.left = x + "vw"; sp.style.top = y + "vh"; sp.style.background = col;
-        sp.style.boxShadow = "0 0 10px " + col;
-        sp.style.setProperty("--sx", Math.cos(a) * r + "px");
-        sp.style.setProperty("--sy", Math.sin(a) * r + "px");
-        document.body.appendChild(sp);
-        setTimeout(() => sp.remove(), 1200);
-      }
-      if (audioCtx) tone(180 + Math.random() * 120, 0, 0.25, "triangle", 0.15);
-    }, k * 450);
-  }
-}
-let winShownFor = null, winClosedFor = null;
-window.closeWin = function () { winClosedFor = roomData && roomData.gameId; const o = document.getElementById("winOverlay"); if (o) o.remove(); };
-function showWinner() {
-  const old = document.getElementById("winOverlay");
-  if (!roomData || !roomData.winner || roomData.phase !== "game" || winClosedFor === roomData.gameId) { if (old) old.remove(); return; }
-  if (old) return;
-  const t = roomData.winner;
-  const o = document.createElement("div");
-  o.id = "winOverlay";
-  o.style.setProperty("--wc", "var(--" + t + ")");
-  o.style.setProperty("--wd", "var(--" + t + "-d)");
-  o.style.setProperty("--wt", t === "yellow" ? "#3a2600" : "#fff");
-  o.innerHTML = "<div class='rays'></div><div class='trophy'>🏆</div><div class='winword'>WINNER!</div>" +
-    "<div class='team'>" + teamLabel(t).toUpperCase() + " TEAM</div><div class='btns'>" +
-    (roomData.host === myId ? "<button class='big green' onclick='newGame()'>↻ Play again</button><br>" : "") +
-    "<button class='gray' onclick='closeWin()'>See the board</button></div>";
-  document.body.appendChild(o);
-  if (winShownFor !== roomData.gameId) {
-    winShownFor = roomData.gameId;
-    confetti(); setTimeout(confetti, 1500); setTimeout(confetti, 3000);
-    fireworks(10);
-  }
-}
- 
-function confetti() {
-  const colors = ["#ff4757", "#2e86ff", "#1dd1a1", "#feca57", "#ffffff", "#a78bfa"];
-  for (let i = 0; i < 90; i++) {
-    const c = document.createElement("div");
-    c.className = "confetti";
-    c.style.left = Math.random() * 100 + "vw";
-    c.style.background = colors[i % colors.length];
-    c.style.setProperty("--dx", (Math.random() * 300 - 150) + "px");
-    c.style.animationDuration = (2.5 + Math.random() * 2.5) + "s";
-    c.style.animationDelay = (Math.random() * 0.8) + "s";
-    document.body.appendChild(c);
-    setTimeout(() => c.remove(), 6000);
-  }
-}
- 
+
 // ===== WORDS =====
-const WORDS = ["OCEAN","SEA","BEACH","WAVE","SAND","SHELL","FISH","SHARK","WHALE","DOLPHIN","OCTOPUS","CRAB","TURTLE","BOAT","SHIP","SAILOR","ANCHOR","ISLAND","CORAL","SEAL","STARFISH","JELLYFISH","SALMON","TUNA","SHRIMP","LOBSTER","PEARL","SURF","SWIM","TOWEL","UMBRELLA","SUNSCREEN","HARBOR","PIRATE","TREASURE","DIVER","BUBBLE","WATER","LAKE","RIVER","PIZZA","BURGER","SANDWICH","FRIES","PASTA","RICE","BREAD","TOAST","BUTTER","CHEESE","EGG","SOUP","SALAD","NOODLES","TACO","BURRITO","KABSA","SHAWARMA","SUSHI","STEAK","CHICKEN","MEAT","SAUSAGE","OMELET","PANCAKE","WAFFLE","CEREAL","YOGURT","HONEY","JAM","KETCHUP","SAUCE","PEPPER","SALT","SUGAR","FLOUR","DOUGH","OIL","SPOON","FORK","PLATE","APPLE","BANANA","ORANGE","LEMON","GRAPE","MANGO","PEACH","PEAR","CHERRY","MELON","PINEAPPLE","COCONUT","KIWI","PLUM","LIME","DATES","FIG","AVOCADO","TOMATO","POTATO","CARROT","ONION","GARLIC","CORN","BEAN","PEA","LETTUCE","CUCUMBER","PUMPKIN","OLIVE","SPINACH","BROCCOLI","CABBAGE","MUSHROOM","PEANUT","ALMOND","WALNUT","CAKE","COOKIE","CANDY","CHOCOLATE","DONUT","MUFFIN","CUPCAKE","PIE","ICE","CREAM","LOLLIPOP","GUM","JELLY","POPCORN","CARAMEL","VANILLA","BROWNIE","PUDDING","SUNDAE","MILKSHAKE","SMOOTHIE","JUICE","SODA","LEMONADE","COFFEE","TEA","KARAK","MILK","COCOA","BISCUIT","CRACKER","PRETZEL","CROISSANT","BAGEL","DESSERT","SNACK","SWEET","DOG","CAT","HORSE","COW","PIG","SHEEP","GOAT","DUCK","RABBIT","MOUSE","LION","TIGER","BEAR","WOLF","FOX","DEER","ZEBRA","GIRAFFE","ELEPHANT","MONKEY","PANDA","CAMEL","DONKEY","KANGAROO","KOALA","HIPPO","RHINO","GORILLA","CHEETAH","LEOPARD","SQUIRREL","HAMSTER","PUPPY","KITTEN","PONY","GOOSE","FALCON","BEE","ANT","FLY","SPIDER","BUTTERFLY","WORM","SNAIL","MOSQUITO","LADYBUG","BEETLE","MOTH","SCORPION","CRICKET","WASP","FROG","SNAKE","LIZARD","BIRD","OWL","EAGLE","PARROT","PENGUIN","SWAN","CROW","PIGEON","FLAMINGO","PEACOCK","OSTRICH","BAT","HEN","NEST","FEATHER","WING","HOUSE","HOME","ROOM","KITCHEN","BEDROOM","BATHROOM","GARDEN","YARD","ROOF","WALL","FLOOR","DOOR","WINDOW","STAIRS","GARAGE","GATE","FENCE","BALCONY","CLOSET","HALLWAY","CHIMNEY","BASEMENT","ATTIC","PORCH","KEY","LOCK","DOORBELL","MAILBOX","SOFA","BED","TABLE","CHAIR","LAMP","CARPET","CURTAIN","PILLOW","BLANKET","MIRROR","CLOCK","OVEN","STOVE","FRIDGE","FREEZER","SINK","MICROWAVE","TOASTER","KETTLE","BLENDER","PAN","POT","CUP","MUG","GLASS","BOWL","KNIFE","TRAY","BOTTLE","JAR","LID","STRAW","NAPKIN","SPONGE","SOAP","BUCKET","TRASH","BROOM","MOP","DISHES","GRILL","RECIPE","CHEF","APRON","SCHOOL","CLASS","TEACHER","STUDENT","DESK","BOARD","CHALK","MARKER","PENCIL","PEN","RULER","ERASER","NOTEBOOK","BOOK","PAPER","HOMEWORK","TEST","EXAM","LESSON","LIBRARY","BACKPACK","UNIFORM","BUS","BELL","BREAK","GRADE","MAP","GLOBE","GLUE","SCISSORS","CRAYON","PAINT","COLLEGE","OFFICE","BOSS","MEETING","EMAIL","PHONE","LAPTOP","COMPUTER","PRINTER","FOLDER","CALENDAR","SALARY","JOB","WORK","MANAGER","TEAM","PROJECT","BADGE","ELEVATOR","PASSWORD","KEYBOARD","SCREEN","SCHEDULE","INTERVIEW","REPORT","BANK","CARD","WALLET","MONEY","TABLET","CAMERA","RADIO","SPEAKER","BATTERY","CHARGER","CABLE","ROBOT","REMOTE","DRONE","WIFI","INTERNET","WEBSITE","APP","VIDEO","PHOTO","SELFIE","GAME","CONSOLE","JOYSTICK","SATELLITE","ROCKET","SUN","MOON","STAR","PLANET","SKY","ASTRONAUT","ALIEN","GALAXY","COMET","METEOR","ORBIT","TELESCOPE","SPACE","EARTH","MARS","NIGHT","DARK","LIGHT","CLOUD","RAINBOW","SHADOW","UFO","SPACESHIP","SUNSET","SUNRISE","DREAM","RAIN","SNOW","STORM","THUNDER","LIGHTNING","WIND","FOG","COLD","HOT","HEAT","FAN","COAT","SCARF","GLOVES","BOOTS","WINTER","SUMMER","SPRING","AUTUMN","FLOOD","TORNADO","HURRICANE","SNOWMAN","SNOWBALL","ICICLE","PUDDLE","SEASON","SHIRT","DRESS","SKIRT","JACKET","SWEATER","HOODIE","JEANS","SHORTS","SUIT","TIE","BELT","HAT","CAP","SOCKS","SHOES","SANDALS","SLIPPERS","PAJAMAS","THOBE","ABAYA","MASK","COSTUME","POCKET","BUTTON","ZIPPER","PURSE","BAG","WATCH","RING","NECKLACE","BRACELET","EARRING","GLASSES","CROWN","HEAD","FACE","EYE","EAR","NOSE","MOUTH","LIP","TOOTH","TONGUE","HAIR","NECK","SHOULDER","ARM","ELBOW","HAND","FINGER","THUMB","NAIL","CHEST","HEART","BACK","STOMACH","LEG","KNEE","FOOT","TOE","SKIN","BONE","BLOOD","BRAIN","BEARD","SMILE","TEAR","MUSTACHE","MUSCLE","DOCTOR","NURSE","HOSPITAL","MEDICINE","PILL","BANDAGE","DENTIST","FEVER","COUGH","SNEEZE","HEADACHE","AMBULANCE","CLINIC","PHARMACY","SHAMPOO","SHOWER","SLEEP","DIET","VITAMIN","GYM","YOGA","WORKOUT","FOOTBALL","SOCCER","BASEBALL","TENNIS","GOLF","HOCKEY","BOXING","KARATE","SWIMMING","RUNNING","CYCLING","SKIING","SKATING","SURFING","BOWLING","CHESS","GOAL","BALL","NET","RACKET","TROPHY","MEDAL","PLAYER","COACH","REFEREE","WHISTLE","STADIUM","SCORE","WINNER","RACE","MATCH","MUSIC","SONG","SINGER","BAND","GUITAR","PIANO","DRUM","VIOLIN","FLUTE","TRUMPET","SAXOPHONE","HARP","CONCERT","DANCE","DANCER","STAGE","SHOW","PARTY","KARAOKE","PLAYLIST","NOTE","VOICE","MOVIE","CINEMA","TICKET","ACTOR","DIRECTOR","FILM","CARTOON","COMEDY","DRAMA","HORROR","HERO","SUPERHERO","MONSTER","GHOST","ZOMBIE","VAMPIRE","WITCH","WIZARD","MAGIC","PRINCESS","PRINCE","KING","QUEEN","CASTLE","DRAGON","STORY","SERIES","EPISODE","KNIGHT","THRONE","SWORD","SHIELD","WAND","UNICORN","FAIRY","GIANT","ELF","MERMAID","AIRPORT","PLANE","PASSPORT","SUITCASE","LUGGAGE","HOTEL","TOURIST","VACATION","TRIP","DESERT","MOUNTAIN","FLIGHT","PILOT","TRAIN","TAXI","VISA","GUIDE","RESORT","JOURNEY","HOLIDAY","CAMPING","TENT","CITY","TOWN","STREET","ROAD","BRIDGE","TUNNEL","BUILDING","TOWER","PARK","MALL","SHOP","STORE","MARKET","MUSEUM","MOSQUE","STATION","CAFE","BAKERY","ZOO","TRAFFIC","PARKING","SIDEWALK","CORNER","CAR","TRUCK","VAN","BIKE","SCOOTER","TRACTOR","SUBWAY","METRO","WHEEL","TIRE","ENGINE","SEATBELT","HORN","BRAKE","HIGHWAY","DRIVER","CAPTAIN","FUEL","PETROL","TREE","FLOWER","ROSE","GRASS","LEAF","SEED","BRANCH","BUSH","CACTUS","PALM","FOREST","JUNGLE","HILL","VALLEY","WATERFALL","CAVE","VOLCANO","ROCK","STONE","MUD","FIELD","BAKER","FARMER","POLICE","SOLDIER","ARTIST","CLOWN","MAGICIAN","WAITER","PLUMBER","PAINTER","WRITER","BUILDER","ENGINEER","SCIENTIST","LAWYER","JUDGE","BARBER","MECHANIC","CASHIER","FAMILY","MOTHER","FATHER","BROTHER","SISTER","BABY","GRANDMA","GRANDPA","UNCLE","AUNT","COUSIN","FRIEND","NEIGHBOR","GUEST","HUSBAND","WIFE","BRIDE","GROOM","TWINS","CHILD","BOY","GIRL","KID","TEEN","BIRTHDAY","CANDLE","BALLOON","GIFT","WEDDING","PRESENT","SURPRISE","CONFETTI","FIREWORKS","PICNIC","BARBECUE","FEAST","EID","RAMADAN","HAMMER","SCREW","SAW","DRILL","WRENCH","SHOVEL","RAKE","LADDER","ROPE","CHAIN","TAPE","AXE","BRUSH","HOSE","TOOLBOX","MAGNET","BOX","PUZZLE","CARDS","DICE","DOLL","TEDDY","TOY","KITE","YOYO","MARBLE","LEGO","STICKER","ARCADE","LEVEL","PRIZE","NOODLE","CHIPS","LUNCH","DINNER","BREAKFAST","CHURCH","PALACE","FARM","POOL","VILLAGE","COUNTRY","WORLD","SHELF","BASKET","COMB","STRING","NEEDLE","LETTER","COIN","DIAMOND","GOLD","SILVER","HELMET","GLOVE","SOCK","SHOE","BOOT","FIRE","SMOKE","METAL","WOOD","PLASTIC","NINJA","COWBOY","SPY","DETECTIVE","THIEF","ANGEL","MORNING","NOON","WEEK","MONTH","YEAR","TODAY","TOMORROW","WEEKEND","LOVE","PEACE","WAR","ARMY","FLAG","LAW","SECRET","LUCK","SOUND","NOISE","SMELL","TASTE","CIRCLE","SQUARE","TRIANGLE","LINE","POINT","TOP","BOTTOM","MIDDLE","RED","BLUE","GREEN","YELLOW","BLACK","WHITE","PINK","PURPLE","BROWN","GRAY","NORTH","SOUTH","EAST","WEST","LEFT","RIGHT","PICTURE","POSTER","SIGN","ALARM","ARROW","BARREL","BENCH","BLADE","BOWTIE","BRICK","BULB","BUNNY","CABIN","CAGE","CANVAS","CAPE","CART","CHEEK","CHIN","COLLAR","COMPASS","CONE","COTTON","COUCH","CUSHION","DART","DIARY","DISH","DRAWER","DUST","ENVELOPE","FOAM","FRAME","GARBAGE","HAMMOCK","HANGER","HOLE","HOOK","HUG","IGLOO","INK","JET","JEWEL","KNOT","LANTERN","MATCHES","MENU","MITTEN","MOTOR","NEWSPAPER","PADDLE","PARACHUTE","PARADE","PEBBLE","PENNY","PET","PIN","PLUG","POND","POSTCARD","PUPPET","PYRAMID","QUILT","RAFT","RAZOR","RIBBON","SADDLE","SAIL","SANDAL","SEAT","SKATE","SKI","SLED","SLIDE","SLIPPER","STAMP","STATUE","STEAM","STICK","STOOL","SWING","TAIL","TANK","TARGET","TEAPOT","TOILET","TORCH","TRACK","VASE","VEST","WAGON","WIG","WIRE","WOOL","AIRPLANE","BATH","BATHTUB","BICYCLE","CIRCUS","CUPBOARD","DINOSAUR","FACTORY","FIREMAN","GRAPES","HAMBURGER","LIPS","PLANT","TEETH","TELEPHONE","STOP","APARTMENT","MAILMAN","DELIVERY","PACKAGE","ORDER","RECEIPT","PRICE","SALE","CASH","CHANGE","BILL","RENT","MESSAGE","CHAT","CALL","TEXT","ONLINE","HAIRBRUSH","MAKEUP","PERFUME","LIPSTICK","POLISH","LUNCHBOX","BIN","BOOKSHELF","SHEET","GAS","CLASSROOM","SWIMSUIT","FISHING","WISH","FLOWERS","FOOD","HUNGRY","THIRSTY","SLEEPY","TIRED","HAPPY","SAD","ANGRY","SCARED","FUNNY","COOKING","SHOPPING","TRAVEL","BARN","HAY","MINT","GINGER","CASHEW","BACON","HAM","TURKEY","OYSTER","MUSTARD","CINNAMON","GOLDFISH","HEDGEHOG","RACCOON","BEAVER","OTTER","JAGUAR","CROCODILE","PELICAN","TOUCAN","SEAHORSE","POET","BANKER","EARPHONES","BALLET","SING","DRAW","READ","WRITE","COOK","BAKE","RUN","JUMP","WALK","LAUGH","CRY","CEILING","MATTRESS","RUG","TRICYCLE","CANOE","KAYAK","YACHT","SUBMARINE","COAST","CLIFF","MEADOW","SNOWFLAKE","THEATER","BRONZE","COPPER","IRON","STEEL","RUBBER","SILK","LEATHER","SKELETON","TIMER","CUTTING","TEASPOON","COOLER","THERMOS","ARMCHAIR","CRADLE","CRIB","STROLLER","DIAPER","PACIFIER","RATTLE","MAGAZINE","NOVEL","COMIC","POEM","ALBUM","VOUCHER","QUEUE","CROWD","OATMEAL","DUMPLING","SLEEPOVER","SIGNAL","SOCKET","SWITCH","HEATER","LAWN","HEDGE","FLOWERPOT","WATERING","SOIL","SAFE","SEESAW","SANDBOX","EASEL","SLICE","CRUST","TOPPING","PICKLE","CHAMPION","SCARECROW","HAIRDRYER","WARDROBE","CUSTOMER","LEADER","SUCCESS","MISTAKE","PROBLEM","SOLUTION","IDEA","DECISION","NEWS","GUARD","REPORTER","DESIGNER","TAILOR","FISHERMAN","ATHLETE","SECURITY","CAFETERIA","HOST","DISCOUNT","OFFER","ENERGY","MOBILE","GROUP","ACCIDENT","SPEED","CAPITAL","PORT","FOUNTAIN","VILLA","MAJLIS","THREAD","SPICE","BUFFET","NIGHTMARE","HANDBAG","MARATHON","PENALTY","PAINTING","DRAWING","SCULPTURE","EVENING","MIDNIGHT","MYSTERY","BATTLE","TRUTH","CHANCE","RISK","DANGER","RESCUE","ESCAPE","TRAP","QUESTION","ANSWER","CODE","LASER","STRANGER","AUDIENCE","COUPON","GROCERY","LAUNDRY","VACUUM","BONFIRE","HIKING","DUMBBELL","TREADMILL","MASSAGE","SALON","HAIRCUT","DRIVE","SHORTCUT","PARCEL","COURIER","GUESTROOM","CARWASH","OMELETTE","ICECREAM","PODCAST","HEADSET","BOARDGAME","YESTERDAY","HONEYMOON","NURSERY","SCHOOLBUS","BREAKTIME","CHECKUP","CONTACTS","WALLPAPER"];
- 
+const WORDS = ["APPLE","BANK","BAT","BEACH","BELL","BOARD","BRIDGE","BRUSH","CAKE","CAMP","CASTLE","CHAIR","CLOUD","CLOCK","COAST","CROWN","DESERT","DOCTOR","DRAGON","EAGLE","ENGINE","FIELD","FIRE","FOREST","GARDEN","GHOST","GLASS","GOLD","HAMMER","HONEY","HORSE","ISLAND","JUNGLE","KEY","KING","KNIFE","LAMP","LEMON","LION","MAGIC","MIRROR","MOON","MOUNTAIN","NIGHT","OCEAN","PAINT","PALACE","PEARL","PILOT","PIRATE","PLANET","QUEEN","RIVER","ROBOT","ROCKET","SHADOW","SHIP","SNOW","SPIDER","STAR","STORM","SWORD","TABLE","TIGER","TOWER","TRAIN","TREE","VOLCANO","WATER","WHEEL","WINDOW","WOLF","ZEBRA"];
+
 const TEAMS = ["red", "blue", "green", "yellow"];
 const CARDS_PER_TEAM = 6;
- 
+
 // ===== LOCAL STATE =====
 let myId = localStorage.getItem("cn_id");
 if (!myId) {
@@ -480,20 +120,20 @@ if (!myId) {
 let myName = "";
 let roomCode = "";
 let roomData = null;
- 
+
 // ===== HELPERS =====
 function showScreen(id) {
   document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
   document.getElementById(id).classList.add("active");
 }
- 
+
 function makeCode() {
   const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ";
   let code = "";
   for (let i = 0; i < 5; i++) code += letters[Math.floor(Math.random() * letters.length)];
   return code;
 }
- 
+
 function shuffle(arr) {
   const a = arr.slice();
   for (let i = a.length - 1; i > 0; i--) {
@@ -502,32 +142,24 @@ function shuffle(arr) {
   }
   return a;
 }
- 
+
 function esc(s) {
   return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 }
- 
-function toast(msg) {
-  const t = document.createElement("div");
-  t.textContent = msg;
-  t.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9;background:#ff4757;color:#fff;padding:12px 18px;border-radius:14px;font-weight:800;box-shadow:0 6px 0 #b3202d";
-  document.body.appendChild(t);
-  setTimeout(() => t.remove(), 2600);
-}
- 
+
 function showError(msg) {
   document.getElementById("homeError").textContent = msg;
 }
- 
+
 function teamLabel(t) {
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
- 
+
 function getCards() {
   const c = roomData.cards || [];
   return Array.isArray(c) ? c : Object.values(c);
 }
- 
+
 // ===== CREATE ROOM =====
 window.createRoom = async function () {
   myName = document.getElementById("nameInput").value.trim();
@@ -543,7 +175,7 @@ window.createRoom = async function () {
   });
   enterRoom(code);
 };
- 
+
 // ===== JOIN ROOM =====
 window.joinRoom = async function () {
   myName = document.getElementById("nameInput").value.trim();
@@ -557,72 +189,59 @@ window.joinRoom = async function () {
   });
   enterRoom(code);
 };
- 
+
 // ===== ENTER ROOM: listen for live updates =====
 function enterRoom(code) {
   roomCode = code;
   onValue(ref(db, "rooms/" + code), snap => {
     roomData = snap.val();
     if (!roomData) return;
-    // Play the sound of the latest move on every phone (not the old one on first load)
-    if (lastSoundId === null) {
-      lastSoundId = roomData.soundId || "";
-    } else if (roomData.soundId && roomData.soundId !== lastSoundId) {
-      lastSoundId = roomData.soundId;
-      playSound(roomData.sound);
-    }
     render();
   });
 }
- 
+
 // ===== LOBBY =====
 window.pickTeam = async function (team) {
   await update(ref(db, "rooms/" + roomCode + "/players/" + myId), { team: team, role: "player" });
 };
- 
+
 window.becomeLeader = async function () {
   const me = roomData.players[myId];
-  if (!me || !me.team) { toast("Pick a team first."); return; }
+  if (!me || !me.team) { alert("Pick a team first."); return; }
   const players = roomData.players;
   for (const id in players) {
     if (players[id].team === me.team && players[id].role === "leader" && id !== myId) {
-      toast("This team already has a leader.");
+      alert("This team already has a leader.");
       return;
     }
   }
   await update(ref(db, "rooms/" + roomCode + "/players/" + myId), { role: "leader" });
 };
- 
+
 window.stepDown = async function () {
   await update(ref(db, "rooms/" + roomCode + "/players/" + myId), { role: "player" });
 };
- 
+
 function renderLobby() {
   showScreen("lobbyScreen");
   const players = roomData.players || {};
   const me = players[myId] || { team: "", role: "player" };
-  let html = "";
-  if (roomData.host === myId) {
-    html += "<button class='big yellow' style='font-size:20px' onclick='testGame()'>🧪 TEST ALONE</button>" +
-      "<div class='small'>Play every team by yourself to check the cards, sounds and timers.</div>";
-  }
-  html += "<div class='info'><span class='small'>ROOM CODE</span><div class='code'>" + roomCode + "</div><span class='small'>Share this code with your friends</span></div>";
-  html += "<div class='info'><span class='small'>Pick your team</span><br>";
+  let html = "<div class='info'>Room code: <b style='font-size:28px'>" + roomCode + "</b><br><span class='small'>Share this code with your friends</span></div>";
+  html += "<div class='info'>Pick your team:<br>";
   TEAMS.forEach(t => {
-    html += "<button class='" + t + (me.team === t ? " picked" : "") + "' onclick=\"pickTeam('" + t + "')\">" + teamLabel(t) + "</button>";
+    html += "<button class='" + t + "' onclick=\"pickTeam('" + t + "')\">" + teamLabel(t) + "</button>";
   });
+  html += "</div>";
   if (me.team) {
-    html += "<br>";
     if (me.role === "leader") {
-      html += "<button class='gray' onclick='stepDown()'>Step down as leader</button>";
+      html += "<button onclick='stepDown()'>Step down as leader</button>";
     } else {
-      html += "<button onclick='becomeLeader()'>★ Become my team's leader</button>";
+      html += "<button onclick='becomeLeader()'>Become my team's leader</button>";
     }
   }
-  html += "</div>";
-  html += "<div class='info'><div class='teams'>";
+  html += "<div class='info' style='text-align:left'><b>Players</b><br>";
   TEAMS.forEach(t => {
-    html += "<div class='team-box " + t + "'><b>" + teamLabel(t) + "</b><br>";
+    html += "<div style='margin-top:8px'><b>" + teamLabel(t) + " team</b><br>";
     let any = false;
     for (const id in players) {
       if (players[id].team === t) {
@@ -638,40 +257,13 @@ function renderLobby() {
   if (noTeam.length) html += "<div style='margin-top:8px'><b>Waiting to pick a team</b><br>" + noTeam.join(", ") + "</div>";
   html += "</div>";
   if (roomData.host === myId) {
-    html += "<div id='startMsg' class='small' style='color:#ffd166;font-weight:600'></div>" +
-      "<button class='big' onclick='startGame()'>▶ Start Game</button>";
+    html += "<button onclick='startGame()'>Start Game</button>";
   } else {
     html += "<div class='small'>Waiting for the host to start the game...</div>";
   }
   document.getElementById("lobbyScreen").innerHTML = html;
 }
- 
-// A fresh board: 25 random words out of the big list, 6 per team, 1 assassin
-function dealFields() {
-  const words = shuffle(WORDS).slice(0, 25);
-  const colors = [];
-  TEAMS.forEach(t => { for (let i = 0; i < CARDS_PER_TEAM; i++) colors.push(t); });
-  colors.push("assassin");
-  while (colors.length < 25) colors.push("neutral");
-  const key = shuffle(colors);
-  const cards = words.map((w, i) => ({ word: w, color: key[i], revealed: false }));
-  return {
-    phase: "game",
-    gameId: Math.random().toString(36).slice(2),
-    cards: cards,
-    turn: Math.floor(Math.random() * TEAMS.length),
-    hint: "",
-    hintNum: 0,
-    guessesLeft: 0,
-    deadline: null,
-    eliminated: null,
-    winner: null,
-    sound: "hint",
-    soundId: Math.random().toString(36).slice(2),
-    lastMove: "A new game has started!"
-  };
-}
- 
+
 window.startGame = async function () {
   const players = roomData.players || {};
   for (const t of TEAMS) {
@@ -681,142 +273,91 @@ window.startGame = async function () {
       if (players[id].team === t && players[id].role !== "leader") hasPlayer = true;
     }
     if (!hasLeader || !hasPlayer) {
-      const m = document.getElementById("startMsg");
-      if (m) m.textContent = "Each team needs a leader and at least one player (check " + teamLabel(t) + "). To try it alone, press TEST ALONE.";
+      alert("Each team needs one leader and at least one player. Check the " + t + " team.");
       return;
     }
   }
-  await update(ref(db, "rooms/" + roomCode), Object.assign(dealFields(), { test: false }));
+  const words = shuffle(WORDS).slice(0, 25);
+  const colors = [];
+  TEAMS.forEach(t => { for (let i = 0; i < CARDS_PER_TEAM; i++) colors.push(t); });
+  colors.push("assassin");
+  while (colors.length < 25) colors.push("neutral");
+  const key = shuffle(colors);
+  const cards = words.map((w, i) => ({ word: w, color: key[i], revealed: false }));
+  await update(ref(db, "rooms/" + roomCode), {
+    phase: "game",
+    cards: cards,
+    turn: Math.floor(Math.random() * TEAMS.length),
+    hint: "",
+    hintNum: 0,
+    guessesLeft: 0,
+    eliminated: null,
+    winner: null,
+    lastMove: "The game has started!"
+  });
 };
- 
-// Test mode: the host plays every team alone
-window.testGame = async function () {
-  testRole = "leader";
-  await update(ref(db, "rooms/" + roomCode), Object.assign(dealFields(), { test: true }));
-};
- 
-// New game with the same players and teams (host button during the game)
-window.newGame = async function () {
-  await update(ref(db, "rooms/" + roomCode), dealFields());
-};
- 
-let testRole = "leader";
-window.setTestRole = function (r) { testRole = r; render(); };
- 
-// Who am I right now? In test mode the host is whoever's turn it is.
-function getMe() {
-  const p = (roomData.players || {})[myId] || { team: "", role: "player", name: myName || "Host" };
-  if (roomData.test && roomData.host === myId && roomData.phase === "game") {
-    return { name: p.name, team: TEAMS[roomData.turn], role: testRole, testing: true };
-  }
-  return p;
-}
- 
+
 // ===== GAME =====
-function soundFields(name) {
-  return { sound: name, soundId: Math.random().toString(36).slice(2) };
+function nextTurnFields(elim) {
+  let t = roomData.turn;
+  for (let k = 0; k < TEAMS.length; k++) {
+    t = (t + 1) % TEAMS.length;
+    if (!elim[TEAMS[t]]) break;
+  }
+  return { turn: t, hint: "", hintNum: 0, guessesLeft: 0 };
 }
- 
-// Pass the turn. If toTeam is given (and still in the game), the turn goes to that team;
-// otherwise it goes to the next team in order.
-function nextTurnFields(elim, toTeam) {
-  let t;
-  if (toTeam && !elim[toTeam]) {
-    t = TEAMS.indexOf(toTeam);
-  } else {
-    t = roomData.turn;
-    for (let k = 0; k < TEAMS.length; k++) {
-      t = (t + 1) % TEAMS.length;
-      if (!elim[TEAMS[t]]) break;
-    }
-  }
-  return { turn: t, hint: "", hintNum: 0, guessesLeft: 0, deadline: null };
-}
- 
-// Runs on every phone: shows the countdown and passes the turn when time runs out
-let lastTickSecond = -1;
-let timeoutSent = "";
-setInterval(() => {
-  if (!roomData || roomData.phase !== "game" || roomData.winner || !roomData.deadline || !roomData.hint) return;
-  const left = Math.max(0, Math.ceil((roomData.deadline - now()) / 1000));
-  const el = document.getElementById("timer");
-  if (el) {
-    el.textContent = left + "s";
-    el.className = "timer" + (left <= 5 ? " low" : "");
-  }
-  if (left <= 5 && left > 0 && left !== lastTickSecond) { lastTickSecond = left; playSound("tick"); }
-  if (left === 0) {
-    const key = roomData.turn + "-" + roomData.deadline;
-    if (timeoutSent === key) return;
-    timeoutSent = key;
-    const team = TEAMS[roomData.turn];
-    const who = teamLabel(team) + " team";
-    update(ref(db, "rooms/" + roomCode), Object.assign(
-      nextTurnFields(roomData.eliminated || {}),
-      soundFields("timeout"),
-      { lastMove: "Time's up! The " + who + " ran out of time." }
-    ));
-  }
-}, 250);
- 
+
 window.giveHint = async function () {
   const word = document.getElementById("hintInput").value.trim().toUpperCase();
   const num = parseInt(document.getElementById("hintNum").value, 10);
-  if (!word) { toast("Write a hint word."); return; }
-  if (word.includes(" ")) { toast("The hint must be one word."); return; }
+  if (!word) { alert("Write a hint word."); return; }
+  if (word.includes(" ")) { alert("The hint must be one word."); return; }
   const onBoard = getCards().some(c => !c.revealed && c.word === word);
-  if (onBoard) { toast("The hint can't be a word on the board."); return; }
-  const me = getMe();
-  await update(ref(db, "rooms/" + roomCode), Object.assign({
+  if (onBoard) { alert("The hint can't be a word on the board."); return; }
+  const me = roomData.players[myId];
+  await update(ref(db, "rooms/" + roomCode), {
     hint: word,
     hintNum: num,
     guessesLeft: num + 1,
-    deadline: now() + TEAM_SECONDS * 1000,
     lastMove: esc(me.name) + " gave the hint: " + word + " " + num
-  }, soundFields("hint")));
+  });
 };
- 
+
 window.endTurn = async function () {
   const elim = roomData.eliminated || {};
-  const me = getMe();
+  const me = roomData.players[myId];
   await update(ref(db, "rooms/" + roomCode), Object.assign(
     nextTurnFields(elim),
     { lastMove: esc(me.name) + " ended the " + teamLabel(TEAMS[roomData.turn]) + " turn." }
   ));
 };
- 
+
 window.guess = async function (i) {
-  const me = getMe();
+  const players = roomData.players || {};
+  const me = players[myId];
   const team = TEAMS[roomData.turn];
-  const testing = !!me.testing;   // test mode: the host can tap any card at any time
-  if (roomData.winner) return;
-  if (!testing && (!me || me.team !== team || me.role === "leader" || !roomData.hint)) return;
+  if (!me || me.team !== team || me.role === "leader" || !roomData.hint || roomData.winner) return;
   const cards = getCards();
   const card = cards[i];
   if (!card || card.revealed) return;
- 
+
   const newCards = cards.map((c, j) => j === i ? Object.assign({}, c, { revealed: true }) : c);
   const elim = Object.assign({}, roomData.eliminated || {});
   const upd = { ["cards/" + i + "/revealed"]: true };
   let move = esc(me.name) + " picked " + card.word;
-  let sound = "wrong";
-  let passTo = null;
- 
+
   if (card.color === "assassin") {
     elim[team] = true;
     upd.eliminated = elim;
-    sound = "assassin";
     move += " — the ASSASSIN! " + teamLabel(team) + " team is out.";
   } else if (card.color === team) {
-    sound = "correct";
     move += " — correct!";
   } else if (TEAMS.includes(card.color)) {
-    passTo = card.color;   // wrong team's card: the turn goes to that team
-    move += " — that was " + teamLabel(card.color) + "'s card. Turn goes to " + teamLabel(card.color) + ".";
+    move += " — that was " + teamLabel(card.color) + "'s card.";
   } else {
     move += " — neutral.";
   }
- 
+
   // Win check: a team found all its cards, or only one team is left
   const finished = TEAMS.find(t => !elim[t] && newCards.filter(c => c.color === t).every(c => c.revealed));
   const alive = TEAMS.filter(t => !elim[t]);
@@ -825,24 +366,20 @@ window.guess = async function (i) {
   } else if (alive.length === 1) {
     upd.winner = alive[0];
   }
- 
+
   if (!upd.winner) {
-    if (card.color === team && testing && !roomData.hint) {
-      // test mode without a hint: keep the turn going
-    } else if (card.color === team && roomData.guessesLeft > 1) {
+    if (card.color === team && roomData.guessesLeft > 1) {
       upd.guessesLeft = roomData.guessesLeft - 1;
     } else {
-      Object.assign(upd, nextTurnFields(elim, passTo));
+      Object.assign(upd, nextTurnFields(elim));
     }
   } else {
-    sound = "win";
     move += " " + teamLabel(upd.winner) + " team wins!";
   }
-  Object.assign(upd, soundFields(sound));
   upd.lastMove = move;
   await update(ref(db, "rooms/" + roomCode), upd);
 };
- 
+
 window.backToLobby = async function () {
   await update(ref(db, "rooms/" + roomCode), {
     phase: "lobby",
@@ -850,79 +387,60 @@ window.backToLobby = async function () {
     hint: "",
     hintNum: 0,
     guessesLeft: 0,
-    deadline: null,
     eliminated: null,
     winner: null,
     lastMove: null
   });
 };
- 
+
 // Remember which cards were already shown, so only new picks flip
 let seenRevealed = new Set();
 let boardSeen = false;
-let shownGameId = null;
-let lastTurnKey = null;
- 
+
 function renderGame() {
   showScreen("gameScreen");
-  if (roomData.gameId !== shownGameId) { shownGameId = roomData.gameId; seenRevealed = new Set(); boardSeen = false; }
-  const me = getMe();
+  const players = roomData.players || {};
+  const me = players[myId] || { team: "", role: "player", name: "" };
   const cards = getCards();
   const elim = roomData.eliminated || {};
   const turnTeam = TEAMS[roomData.turn];
   const isLeader = me.role === "leader";
-  const myTurnAsPlayer = !roomData.winner && (me.testing || (me.team === turnTeam && !isLeader && roomData.hint));
-  const isHost = roomData.host === myId;
+  const myTurnAsPlayer = !roomData.winner && me.team === turnTeam && !isLeader && roomData.hint;
   let html = "";
- 
-  // Host tools: new game with the same players, and the test-mode role switch
-  if (isHost) {
-    html += "<div style='display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap'>" +
-      "<button class='gray' style='font-size:14px;padding:9px 14px' onclick='backToLobby()'>⟵ Lobby</button>" +
-      "<button class='green' style='font-size:14px;padding:9px 14px' onclick='newGame()'>↻ New Game</button></div>";
-  }
-  if (me.testing) {
-    html += "<div class='info' style='padding:8px'><span class='small'>🧪 TEST MODE — tap any card to try it. View as:</span><br>" +
-      "<button class='" + (testRole === "leader" ? "" : "gray") + "' style='font-size:14px;padding:8px 14px' onclick=\"setTestRole('leader')\">Leader</button>" +
-      "<button class='" + (testRole === "player" ? "" : "gray") + "' style='font-size:14px;padding:8px 14px' onclick=\"setTestRole('player')\">Player</button></div>";
-  } else {
-    html += "<div class='small'>You are " + esc(me.name) + " — " +
-      (me.team ? teamLabel(me.team) + " " + (isLeader ? "leader ★" : "player") : "watching") + "</div>";
-  }
- 
+
+  // Who am I
+  html += "<div class='small'>You are " + esc(me.name) + " — " +
+    (me.team ? teamLabel(me.team) + " " + (isLeader ? "leader" : "player") : "watching") + "</div>";
+
   // Scores: cards left per team
   html += "<div class='info scores'>";
   TEAMS.forEach(t => {
     const left = cards.filter(c => c.color === t && !c.revealed).length;
     const cls = "score " + t + (elim[t] ? " out" : "") + (t === turnTeam && !roomData.winner ? " now" : "");
-    html += "<div class='" + cls + "'>" + teamLabel(t) + "<b>" + left + "/" + CARDS_PER_TEAM + "</b></div>";
+    html += "<span class='" + cls + "'>" + teamLabel(t) + ": " + left + "</span>";
   });
   html += "</div>";
- 
+
   if (roomData.winner) {
-    html += "<div class='info winner'>🏆 " + teamLabel(roomData.winner) + " wins!</div>";
-    if (isHost) {
-      html += "<button class='big green' onclick='newGame()'>↻ Play again</button>";
+    html += "<div class='info winner'>🏆 " + teamLabel(roomData.winner) + " team wins!</div>";
+    if (roomData.host === myId) {
+      html += "<button onclick='backToLobby()'>Back to lobby / new game</button>";
     } else {
       html += "<div class='small'>Waiting for the host to start a new game...</div>";
     }
   } else {
-    const secs = Math.max(0, Math.ceil(((roomData.deadline || 0) - now()) / 1000));
-    const timerHtml = roomData.hint ? " <span id='timer' class='timer" + (secs <= 5 ? " low" : "") + "'>" + secs + "s</span>" : "";
-    const tt = turnTeam === "yellow" ? "#3a2600" : "#fff";
-    html += "<div class='turnBanner' style='--tc:var(--" + turnTeam + ");--td:var(--" + turnTeam + "-d);--tt:" + tt + "'>" +
-      teamLabel(turnTeam).toUpperCase() + " TEAM'S TURN" + timerHtml + "</div>";
-    html += "<div class='info'><span class='small'>" + (roomData.hint ? "Team: " + TEAM_SECONDS + "s to guess" : "Leader: write your hint — no time limit") + "</span><br>";
+    html += "<div class='info'><b>" + teamLabel(turnTeam) + " team's turn</b><br>";
     if (!roomData.hint) {
       if (isLeader && me.team === turnTeam) {
-        html += "<input id='hintInput' placeholder='One-word hint' maxlength='20' style='width:60%'> " +
+        html += "Give your team a one-word hint and a number:<br>" +
+          "<input id='hintInput' placeholder='Hint word' maxlength='20'> " +
           "<select id='hintNum'>" + [1,2,3,4,5,6].map(n => "<option>" + n + "</option>").join("") + "</select><br>" +
           "<button class='" + turnTeam + "' onclick='giveHint()'>Give hint</button>";
       } else {
         html += "<span class='small'>Waiting for the " + teamLabel(turnTeam) + " leader to give a hint...</span>";
       }
     } else {
-      html += "<div class='hint' id='hintBox' style='--tc:var(--" + turnTeam + ")'><span id='hintText'>" + esc(roomData.hint) + "<span class='num'>" + roomData.hintNum + "</span></span></div>" +
+      html += "<div class='hint'>" + esc(roomData.hint) + " — " + roomData.hintNum + "</div>" +
         "<span class='small'>Guesses left: " + roomData.guessesLeft + "</span>";
       if (myTurnAsPlayer) {
         html += "<br><span class='small'>Tap a card to guess.</span><br><button class='gray' onclick='endTurn()'>End turn</button>";
@@ -930,96 +448,41 @@ function renderGame() {
     }
     html += "</div>";
   }
- 
-  // Board (3D flip cards)
-  const toFlip = [];
-  html += "<div class='stage'><div class='board" + (roomData.winner ? "" : " turn-" + turnTeam) + "'>";
+
+  // Board (3D)
+  html += "<div class='grid' style='display:block'><div class='board grid'>";
   cards.forEach((c, i) => {
     let cls = "card";
     if (c.revealed) {
-      if (!seenRevealed.has(i) && boardSeen) toFlip.push(i); else cls += " is-flipped";
+      cls += " " + c.color + " revealed";
+      if (!seenRevealed.has(i) && boardSeen) cls += " flip";
       seenRevealed.add(i);
-      if (isLeader) cls += " done";
+      if (isLeader) cls += " leader-done";
+    } else if (isLeader || roomData.winner) {
+      cls += " " + c.color;
     }
     const clickable = myTurnAsPlayer && !c.revealed;
     if (clickable) cls += " clickable";
-    const showKey = (isLeader || roomData.winner) && !c.revealed;
-    html += "<div id='card" + i + "' class='" + cls + "' style='--delay:" + (i % 7) * 0.2 + "s'" +
-      (clickable ? " onclick='guess(" + i + ")'" : "") + "><div class='inner'>" +
-      "<div class='face front" + (showKey ? " key " + c.color : "") + "'>" + esc(c.word) + "</div>" +
-      "<div class='face back " + c.color + "'>" + (c.color === "assassin" ? "☠<br>" : "") + esc(c.word) + "</div>" +
-      "</div></div>";
+    html += "<div class='" + cls + "'" + (clickable ? " onclick='guess(" + i + ")'" : "") + ">" + esc(c.word) + "</div>";
   });
   html += "</div></div>";
   boardSeen = true;
- 
+
   if (roomData.lastMove) html += "<div class='info small'>" + roomData.lastMove + "</div>";
   html += "<div class='small'>Room code: " + roomCode + "</div>";
- 
+
   document.getElementById("gameScreen").innerHTML = html;
-  let edge = document.getElementById("edgeGlow");
-  if (!edge) { edge = document.createElement("div"); edge.id = "edgeGlow"; document.body.appendChild(edge); }
-  edge.style.boxShadow = roomData.winner ? "none" : "inset 0 0 0 6px var(--" + turnTeam + "), inset 0 0 90px var(--" + turnTeam + ")";
-  const turnKey = roomData.gameId + "-" + roomData.turn + "-" + (roomData.winner || "");
-  if (lastTurnKey !== null && turnKey !== lastTurnKey && !roomData.winner) {
-    const old = document.getElementById("turnFlash"); if (old) old.remove();
-    const f = document.createElement("div");
-    f.id = "turnFlash";
-    f.style.setProperty("--tc", "var(--" + turnTeam + ")");
-    f.style.setProperty("--td", "var(--" + turnTeam + "-d)");
-    f.style.setProperty("--tt", turnTeam === "yellow" ? "#3a2600" : "#fff");
-    f.innerHTML = "<div>" + teamLabel(turnTeam).toUpperCase() + "<br>TEAM'S TURN</div>";
-    document.body.appendChild(f);
-    setTimeout(() => f.remove(), 1900);
-  }
-  lastTurnKey = turnKey;
-  fitWords();
-  // Flip the newly picked cards with a 3D turn
-  if (toFlip.length) setTimeout(() => toFlip.forEach(i => {
-    const el = document.getElementById("card" + i);
-    if (el) el.classList.add("is-flipped");
-  }), 60);
 }
- 
-// One font size for every card: the biggest size at which the longest word still fits
-function fitHint() {
-  const box = document.getElementById("hintBox"), txt = document.getElementById("hintText");
-  if (!box || !txt) return;
-  box.style.fontSize = "";
-  const base = parseFloat(getComputedStyle(box).fontSize);
-  const room = box.clientWidth - 24;
-  if (txt.offsetWidth > room) box.style.fontSize = Math.max(20, Math.floor(base * room / txt.offsetWidth)) + "px";
-}
-function fitWords() {
-  fitHint();
-  const faces = [...document.querySelectorAll(".face")];
-  if (!faces.length) return;
-  faces.forEach(f => f.style.fontSize = "");
-  const base = parseFloat(getComputedStyle(faces[0]).fontSize);
-  let ratio = 1;
-  faces.forEach(f => {
-    if (f.scrollWidth > f.clientWidth) ratio = Math.min(ratio, (f.clientWidth - 4) / f.scrollWidth);
-  });
-  const size = Math.max(6, Math.floor(base * ratio * 2) / 2);
-  faces.forEach(f => f.style.fontSize = size + "px");
-}
-window.addEventListener("resize", fitWords);
- 
+
 function render() {
   if (roomData.phase === "game" && roomData.cards) {
     renderGame();
-    showWinner();
   } else {
     seenRevealed = new Set();
     boardSeen = false;
-    shownGameId = null;
-    lastTurnKey = null;
-    const eg = document.getElementById("edgeGlow"); if (eg) eg.style.boxShadow = "none";
-    showWinner();
     renderLobby();
   }
 }
 </script>
 </body>
 </html>
- 
